@@ -57,7 +57,7 @@ class _DetailTaskScreenState extends State<DetailTaskScreen> {
   }
 
   Future<void> _openEdit() async {
-    final result = await Get.toNamed<TaskFormResult>(
+    final rawResult = await Get.toNamed(
       AppRoutes.tambahTugas,
       arguments: TambahTugasArgs(
         mataKuliahList: widget.mataKuliahList,
@@ -65,7 +65,8 @@ class _DetailTaskScreenState extends State<DetailTaskScreen> {
       ),
     );
 
-    if (!mounted || result == null) return;
+    if (!mounted || rawResult is! TaskFormResult) return;
+    final result = rawResult;
 
     if (result.isDeleted) {
       widget.onDeleteTask(_task.id);

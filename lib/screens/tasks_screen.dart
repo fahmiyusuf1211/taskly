@@ -20,8 +20,8 @@ class TasksScreen extends StatefulWidget {
 
   final List<TaskModel> tasks;
   final List<MataKuliahModel> mataKuliahList;
-  final ValueChanged<TaskModel> onAdd;
-  final ValueChanged<TaskModel> onUpdate;
+  final Future<void> Function(TaskModel) onAdd;
+  final Future<void> Function(TaskModel) onUpdate;
   final ValueChanged<String> onDelete;
   final ValueChanged<TaskModel> onTaskChanged;
 
@@ -34,15 +34,17 @@ class _TasksScreenState extends State<TasksScreen> {
   String _selectedFilter = 'Semua'; // 'Semua', 'Belum', 'Proses', 'Selesai'
 
   Future<void> _openAdd() async {
-    final result = await Get.toNamed<TaskFormResult>(
+    final rawResult = await Get.toNamed(
       AppRoutes.tambahTugas,
       arguments: TambahTugasArgs(mataKuliahList: widget.mataKuliahList),
     );
 
-    if (!mounted || result == null) return;
+    if (!mounted || rawResult is! TaskFormResult) return;
+    final result = rawResult;
 
     if (!result.isDeleted) {
-      widget.onAdd(result.task);
+      await widget.onAdd(result.task);
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Tugas "${result.task.title}" berhasil ditambahkan.'),

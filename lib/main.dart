@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import 'controllers/tugas_controller.dart';
 import 'core/app_routes.dart';
 import 'screens/main_shell.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  Get.put(TugasController());
   runApp(const TasklyApp());
 }
 
