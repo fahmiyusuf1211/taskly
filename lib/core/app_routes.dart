@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
 
 import '../models/mata_kuliah_model.dart';
@@ -127,6 +126,6 @@ class DetailTugasArgs {
 
   final TaskModel task;
   final List<MataKuliahModel> mataKuliahList;
-  final ValueChanged<TaskModel> onUpdateTask;
-  final ValueChanged<String> onDeleteTask;
+  final Future<void> Function(TaskModel) onUpdateTask;
+  final Future<void> Function(String) onDeleteTask;
 }

@@ -63,8 +63,8 @@ void main() {
           home: DetailTaskScreen(
             task: task,
             mataKuliahList: [mk],
-            onUpdateTask: (_) {},
-            onDeleteTask: (_) {},
+            onUpdateTask: (_) async {},
+            onDeleteTask: (_) async {},
           ),
         ),
       );
