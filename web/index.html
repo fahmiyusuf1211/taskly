@@ -34,13 +34,72 @@
 </head>
 <body>
   <!--
-    You can customize the "flutter_bootstrap.js" script.
-    This is useful to provide a custom configuration to the Flutter loader
-    or to give the user feedback during the initialization process.
+    Loader Flutter dikonfigurasi di web/flutter_bootstrap.js (berkas terpisah,
+    cara yang didukung Flutter). Di sana service worker sengaja TIDAK
+    didaftarkan.
 
-    For more details:
-    * https://docs.flutter.dev/platform-integration/web/initialization
+    Alasannya penting: service worker menyimpan bundel aplikasi di perangkat
+    dan hanya memperbaruinya menurut aturan cache-nya sendiri. Setelah rilis
+    multi-user, HP yang pernah membuka versi lama terus memakai bundel lama —
+    pengguna melihat aplikasi tanpa layar masuk yang menembak API tanpa token
+    dan dijawab 401 "Header Authorization wajib ada", padahal servernya sudah
+    benar. Hard reload di desktop menolong, tapi di browser HP sulit dilakukan
+    dan tidak bisa diandalkan ke pengguna lain.
+
+    Aplikasi ini tidak butuh jalan tanpa jaringan, jadi service worker tidak
+    memberi keuntungan — kerugiannya (bundel usang setelah deploy) jauh lebih
+    besar. Dengan dimatikan, setiap pembukaan halaman mengambil versi terbaru
+    dari server. Digabung dengan header nginx no-cache untuk main.dart.js
+    (lihat backend/deploy/nginx-taskly.conf), deploy langsung terpakai di
+    semua perangkat.
+
+    Kalau nanti butuh mode offline, tambahkan di flutter_bootstrap.js:
+      serviceWorkerSettings: {serviceWorkerVersion: {{flutter_service_worker_version}}}
   -->
   <script src="flutter_bootstrap.js" async></script>
+
+  <!--
+    Membersihkan service worker peninggalan build lama.
+
+    Build sebelum ini masih mendaftarkan service worker (Flutter lama
+    mendaftarkannya secara bawaan). Service worker itu menyimpan bundel di
+    perangkat dan terus menyajikannya walau servernya sudah punya versi baru —
+    gejalanya: membuka aplikasi di HP tetap menampilkan versi lama (tanpa layar
+    masuk, lalu 401 "Header Authorization wajib ada"), dan hard reload di
+    browser HP sulit dilakukan.
+
+    Skrip ini jalan sekali per versi halaman: kalau ada service worker terdaftar,
+    ia dibatalkan (unregister), cache-nya dihapus, lalu halaman dimuat ulang
+    sekali. Setelah itu tidak ada lagi yang menyimpan bundel, sehingga deploy
+    berikutnya langsung terpakai.
+
+    Aman untuk dijalankan berulang: kalau tidak ada service worker (keadaan
+    normal setelah pembersihan pertama), blok ini tidak melakukan apa pun.
+    Penanda di sessionStorage mencegah perulangan muat-ulang kalau kebetulan
+    unregister gagal.
+  -->
+  <script>
+    (function () {
+      if (!('serviceWorker' in navigator)) return;
+
+      var kunci = 'taskly.sw-bersih';
+      if (sessionStorage.getItem(kunci)) return;
+
+      navigator.serviceWorker.getRegistrations().then(function (daftar) {
+        if (!daftar || daftar.length === 0) return;
+        sessionStorage.setItem(kunci, '1');
+
+        Promise.all(daftar.map(function (r) { return r.unregister(); }))
+          .then(function () {
+            if (!window.caches) return;
+            return caches.keys().then(function (nama) {
+              return Promise.all(nama.map(function (n) { return caches.delete(n); }));
+            });
+          })
+          .then(function () { location.reload(); })
+          .catch(function () { /* biarkan aplikasi jalan apa adanya */ });
+      });
+    })();
+  </script>
 </body>
 </html>
