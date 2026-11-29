@@ -13,10 +13,13 @@
 
 import 'dart:io';
 
+import 'package:taskly/core/config.dart';
 import 'package:taskly/models/mata_kuliah_model.dart';
 import 'package:taskly/models/task_model.dart';
 import 'package:taskly/services/api_exception.dart';
 import 'package:taskly/services/api_service.dart';
+
+import 'login_helper.dart';
 
 /// Satu baris rencana seed: mata kuliah + tugas-tugasnya.
 class _RencanaMatkul {
@@ -109,7 +112,7 @@ Future<void> main(List<String> args) async {
   final force = args.contains('--force');
   final api = ApiService();
 
-  print('Target : ${ApiService().runtimeType}');
+  print('Target : ${ApiConfig.baseUrl}');
   print('Mode   : ${force ? 'RESET (--force)' : 'isi kalau kosong'}');
   print('');
 
@@ -120,13 +123,22 @@ Future<void> main(List<String> args) async {
       exit(1);
     }
 
+    // Sejak multi-user semua endpoint data butuh token.
+    await masukUntukSkrip(api);
+
     final matkulAda = await api.getMataKuliah();
     final tugasAda = await api.getTugas();
 
-    // --- Putuskan apakah perlu mengisi ------------------------------------
-    if (matkulAda.isNotEmpty || tugasAda.isNotEmpty) {
+    // Sejak multi-user, akun baru sudah punya katalog mata kuliah bawaan
+    // (Pemrograman Mobile, Basis Data, RPL, Kecerdasan Buatan). Jadi "database
+    // kosong" bukan lagi syaratnya — yang diperiksa adalah apakah data seed ini
+    // sudah pernah dimasukkan, dilihat dari nama mata kuliahnya.
+    final namaAda = matkulAda.map((m) => m.nama).toSet();
+    final sudahPernah = _rencana.any((r) => namaAda.contains(r.nama)) || tugasAda.isNotEmpty;
+
+    if (sudahPernah) {
       if (!force) {
-        print('Database sudah berisi: ${matkulAda.length} mata kuliah, '
+        print('Data seed sepertinya sudah ada: ${matkulAda.length} mata kuliah, '
             '${tugasAda.length} tugas.');
         print('Tidak ada yang diubah. Jalankan dengan --force untuk reset.');
         api.close();
@@ -141,7 +153,7 @@ Future<void> main(List<String> args) async {
         await api.deleteMataKuliah(m.id);
       }
       final cekKosong = await api.getMataKuliah();
-      cek('database kosong setelah reset', cekKosong.isEmpty);
+      cek('mata kuliah kosong setelah reset', cekKosong.isEmpty);
     }
 
     // --- Isi data ---------------------------------------------------------
@@ -182,8 +194,12 @@ Future<void> main(List<String> args) async {
     final tugasBaru = await api.getTugas();
     final stats = await api.getStats();
 
-    cek('jumlah mata kuliah = ${_rencana.length}',
-        matkulBaru.length == _rencana.length, 'dapat ${matkulBaru.length}');
+    // Tidak dihitung sama dengan _rencana.length: akun ini mungkin masih
+    // menyimpan katalog bawaan di luar keempat rencana di atas.
+    final namaBaru = matkulBaru.map((m) => m.nama).toSet();
+    cek('semua ${_rencana.length} mata kuliah rencana ada',
+        _rencana.every((r) => namaBaru.contains(r.nama)),
+        'punya: ${namaBaru.join(", ")}');
     cek('jumlah tugas = 3', tugasBaru.length == 3, 'dapat ${tugasBaru.length}');
 
     // Cocokkan tiap tugas dengan rencana: judul, matkul, skor, dan urgensi.

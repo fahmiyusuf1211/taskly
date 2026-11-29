@@ -25,4 +25,17 @@ class ApiConfig {
   /// Batas waktu satu request. 10 detik cukup longgar untuk koneksi
   /// seluler lambat, tapi tetap cepat gagal kalau server mati.
   static const Duration timeout = Duration(seconds: 10);
+
+  /// Token sesi yang sedang dipakai, diisi setelah berhasil masuk.
+  ///
+  /// Disimpan di sini, bukan di dalam [ApiService], karena token berlaku untuk
+  /// seluruh aplikasi: satu layar login, tapi semua layar lain ikut memakainya
+  /// lewat header Authorization. `null` berarti belum masuk.
+  ///
+  /// Catatan: ini hanya penanda di memori. Yang menyimpannya ke penyimpanan
+  /// perangkat (supaya tidak perlu masuk lagi setiap membuka aplikasi) adalah
+  /// AuthController saat Fase 2 dikerjakan.
+  static String? token;
+
+  static bool get sudahMasuk => token != null;
 }

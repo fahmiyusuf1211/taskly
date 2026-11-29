@@ -44,6 +44,33 @@ akan basi setiap kali tanggal berganti.
 
 Semua respons dibungkus `{ "data": ... }`, error `{ "error": "..." }`.
 
+**Sejak multi-user, semua endpoint data butuh sesi.** Sertakan header:
+
+```
+Authorization: Bearer <token>
+```
+
+Tanpa itu dijawab `401`. Token didapat dari `/api/auth/login`.
+
+### Autentikasi
+
+| Method | Path | Keterangan |
+|---|---|---|
+| POST | `/api/auth/register` | `{ email, nama, password }` — sekaligus menyalin katalog mata kuliah bawaan |
+| POST | `/api/auth/login` | `{ email, password }` — balikan `{ token, user }` |
+| POST | `/api/auth/logout` | mencabut token yang sedang dipakai (butuh sesi) |
+| GET | `/api/auth/me` | pemilik token (butuh sesi) |
+
+`email` menerima alamat surel **atau** nama pengguna biasa. Kalau isinya
+mengandung `@`, bentuknya harus seperti email; kalau tidak, dianggap nama
+pengguna. Pendaftaran sekaligus menyisipkan empat mata kuliah bawaan
+(Pemrograman Mobile 3 SKS, Basis Data 3, Rekayasa Perangkat Lunak 2,
+Kecerdasan Buatan 4) dalam satu transaksi bersama pembuatan akun.
+
+Kata sandi di-hash dengan `scrypt` dari Node sendiri — tidak ada dependency
+tambahan. Sesi disimpan di tabel `sessions` (token opaque, bukan JWT) supaya
+bisa dicabut saat logout dan gampang diperiksa: `SELECT * FROM sessions`.
+
 ### Mata kuliah
 
 | Method | Path | Keterangan |
@@ -228,6 +255,41 @@ batas `< now() + 7 hari`, jadi tugas itu berada sedikit di luar batas.
 # lihat log API
 ssh taskly sudo journalctl -u taskly-api -f
 ```
+
+### Migrasi ke multi-user (dijalankan SEKALI)
+
+`deploy.sh` menjalankan `schema.sql` yang idempoten, jadi aman diulang. Tapi
+perubahan dari database berisi ke multi-user **tidak** idempoten — kolom
+`user_id` harus diisi dulu sebelum dijadikan wajib. Karena itu dipisah:
+
+```bash
+# WAJIB: cadangkan dulu. Kalau langkah di bawah salah akun, datanya hanya
+# bisa kembali dari dump ini.
+ssh taskly 'sudo -u postgres pg_dump taskly' > taskly-sebelum-multiuser.sql
+
+# kirim berkas migrasi lalu jalankan
+scp backend/db/migrate-multiuser.sql taskly:/tmp/
+ssh taskly 'sudo -u postgres psql -d taskly -f /tmp/migrate-multiuser.sql'
+```
+
+Isi migrasi: mengumpulkan semua data yang belum berpemilik ke satu akun demo
+(`demo@taskly`, kata sandi `demo-taskly` — **ganti setelah dipakai**), lalu
+menjadikan `user_id` wajib. Aman dijalankan pada database kosong.
+
+### Menguji API
+
+```bash
+# di server, terhadap database uji yang dibuat-dihapus otomatis (aman untuk prod)
+./backend/test/run-remote.sh
+
+# atau di laptop, kalau ada PostgreSQL sendiri
+cd backend && npm start          # di terminal lain
+BASE_URL=http://127.0.0.1:3000 npm test
+```
+
+Yang diuji bukan cuma CRUD: **apakah satu pengguna bisa membaca atau mengubah
+data pengguna lain** (harus 404/401), dan apakah mata kuliah bawaan benar-benar
+tersalin saat mendaftar.
 
 ### Build web
 

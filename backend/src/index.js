@@ -1,5 +1,7 @@
 import express from 'express';
 import { pool } from './db.js';
+import { bersihkanSesiKedaluwarsa } from './lib/auth.js';
+import authRoutes from './routes/auth.js';
 import mataKuliahRoutes from './routes/mata-kuliah.js';
 import tugasRoutes from './routes/tugas.js';
 import { HttpError } from './lib/validate.js';
@@ -33,6 +35,7 @@ app.get('/api/health', async (_req, res) => {
   }
 });
 
+app.use('/api/auth', authRoutes);
 app.use('/api/mata-kuliah', mataKuliahRoutes);
 app.use('/api/tugas', tugasRoutes);
 
@@ -62,10 +65,22 @@ const server = app.listen(port, '127.0.0.1', () => {
   console.log(`taskly-api listening on http://127.0.0.1:${port}`);
 });
 
+// Sesi kedaluwarsa cuma menumpuk baris mati di tabel `sessions`. Dibersihkan
+// berkala di latar belakang, bukan tiap request, supaya tidak menambah beban
+// ke jalur yang sering dilewati. unref() supaya timer ini tidak menahan proses
+// tetap hidup saat server dimatikan.
+const pembersihSesi = setInterval(
+  () => bersihkanSesiKedaluwarsa().catch((err) => console.error('[sessions]', err.message)),
+  60 * 60 * 1000,
+);
+pembersihSesi.unref();
+bersihkanSesiKedaluwarsa().catch((err) => console.error('[sessions]', err.message));
+
 // Matikan dengan rapi agar koneksi Postgres tidak menggantung saat restart.
 for (const signal of ['SIGTERM', 'SIGINT']) {
   process.on(signal, () => {
     console.log(`${signal} diterima, menutup server...`);
+    clearInterval(pembersihSesi);
     server.close(() => pool.end().then(() => process.exit(0)));
   });
 }
