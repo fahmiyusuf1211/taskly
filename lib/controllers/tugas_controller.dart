@@ -16,15 +16,6 @@ class TugasController extends GetxController {
   final RxBool isLoading = true.obs;
   final RxnString errorMessage = RxnString();
 
-  /// Daftar tugas yang belum selesai, diurutkan dari skor prioritas tertinggi.
-  List<TaskModel> get tugasPrioritas {
-    final aktif = tugasList
-        .where((t) => t.status != TaskStatus.completed)
-        .toList();
-    aktif.sort((a, b) => b.skorPrioritas.compareTo(a.skorPrioritas));
-    return aktif;
-  }
-
   @override
   void onInit() {
     super.onInit();
@@ -58,23 +49,12 @@ class TugasController extends GetxController {
     }
   }
 
-  String _statusToString(TaskStatus status) {
-    switch (status) {
-      case TaskStatus.todo:
-        return 'todo';
-      case TaskStatus.inProgress:
-        return 'inProgress';
-      case TaskStatus.completed:
-        return 'completed';
-    }
-  }
-
   Future<void> toggleStatusTugas(TaskModel task) async {
     final statusLama = task.status;
     final statusBaruEnum = statusLama == TaskStatus.completed
         ? TaskStatus.todo
         : TaskStatus.completed;
-    final statusBaruStr = _statusToString(statusBaruEnum);
+    final statusBaruStr = TaskModel.statusToString(statusBaruEnum);
 
     // Optimistic update: perbarui UI lebih dulu agar terasa responsif
     final index = tugasList.indexWhere((t) => t.id == task.id);

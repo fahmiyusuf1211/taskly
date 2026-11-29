@@ -38,8 +38,6 @@ class _MainShellState extends State<MainShell> {
     Get.toNamed<void>(
       AppRoutes.mataKuliah,
       arguments: MataKuliahArgs(
-        mataKuliahList: List<MataKuliahModel>.of(_c.mataKuliahList),
-        tasks: List<TaskModel>.of(_c.tugasList),
         onAddMataKuliah: _addMataKuliah,
         onUpdateMataKuliah: _updateMataKuliah,
         onDeleteMataKuliah: _deleteMataKuliah,

@@ -41,8 +41,6 @@ class AppRoutes {
           page: () {
             final args = _args<MataKuliahArgs>(name: mataKuliah);
             return MataKuliahScreen(
-              mataKuliahList: args.mataKuliahList,
-              tasks: args.tasks,
               onAddMataKuliah: args.onAddMataKuliah,
               onUpdateMataKuliah: args.onUpdateMataKuliah,
               onDeleteMataKuliah: args.onDeleteMataKuliah,
@@ -88,15 +86,11 @@ class AppRoutes {
 /// Argumen untuk [AppRoutes.mataKuliah].
 class MataKuliahArgs {
   const MataKuliahArgs({
-    required this.mataKuliahList,
-    required this.tasks,
     required this.onAddMataKuliah,
     required this.onUpdateMataKuliah,
     required this.onDeleteMataKuliah,
   });
 
-  final List<MataKuliahModel> mataKuliahList;
-  final List<TaskModel> tasks;
   final Future<void> Function(MataKuliahModel) onAddMataKuliah;
   final Future<void> Function(MataKuliahModel) onUpdateMataKuliah;
   final Future<void> Function(String) onDeleteMataKuliah;

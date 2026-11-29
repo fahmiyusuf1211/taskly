@@ -335,7 +335,7 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
                   }
 
                   final resultTask = TaskModel(
-                    id: widget.initialTask?.id ?? DateTime.now().millisecondsSinceEpoch.toString(),
+                    id: widget.initialTask?.id ?? '',
                     title: _title.text.trim(),
                     mataKuliah: _selectedMataKuliah!,
                     deadline: _deadline,

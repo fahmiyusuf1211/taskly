@@ -10,15 +10,11 @@ import '../widgets/neo_card.dart';
 class MataKuliahScreen extends StatelessWidget {
   const MataKuliahScreen({
     super.key,
-    required this.mataKuliahList,
-    required this.tasks,
     required this.onAddMataKuliah,
     required this.onUpdateMataKuliah,
     required this.onDeleteMataKuliah,
   });
 
-  final List<MataKuliahModel> mataKuliahList;
-  final List<TaskModel> tasks;
   final Future<void> Function(MataKuliahModel) onAddMataKuliah;
   final Future<void> Function(MataKuliahModel) onUpdateMataKuliah;
   final Future<void> Function(String) onDeleteMataKuliah;
