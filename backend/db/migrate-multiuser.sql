@@ -33,7 +33,7 @@ BEGIN
   IF yatim > 0 THEN
     INSERT INTO users (email, nama, password_hash)
     VALUES (
-      'demo@taskly',
+      'demo@taskly.test',
       'Akun Demo',
       -- Kata sandi: 'demo-taskly'. Hash dibuat dengan skrip Node, bukan
       -- ditulis tangan: lihat catatan di bawah berkas ini.
@@ -43,8 +43,11 @@ BEGIN
     RETURNING id INTO akun_demo;
 
     -- Kalau akunnya sudah ada dari percobaan sebelumnya, ambil idnya.
+    -- Emailnya harus sama dengan yang di INSERT di atas — kalau berbeda,
+    -- pencarian ini tidak menemukan apa pun dan kolom user_id malah terisi
+    -- NULL (yang langsung ditolak oleh NOT NULL di langkah 4).
     IF akun_demo IS NULL THEN
-      SELECT id INTO akun_demo FROM users WHERE lower(btrim(email)) = 'demo@taskly';
+      SELECT id INTO akun_demo FROM users WHERE lower(btrim(email)) = 'demo@taskly.test';
     END IF;
 
     UPDATE mata_kuliah SET user_id = akun_demo WHERE user_id IS NULL;

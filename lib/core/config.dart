@@ -38,4 +38,22 @@ class ApiConfig {
   static String? token;
 
   static bool get sudahMasuk => token != null;
+
+  /// Akun demo untuk mencoba aplikasi tanpa mendaftar.
+  ///
+  /// Dipakai tombol "Masuk sebagai akun demo" di layar masuk, dan akun ini juga
+  /// yang menjadi pemilik data lama hasil migrasi (lihat
+  /// backend/db/migrate-multiuser.sql).
+  ///
+  /// Kalau akunnya belum ada di server, tombol itu yang mendaftarkannya
+  /// sekalian — jadi selalu bisa dipakai, termasuk pada database yang baru.
+  ///
+  /// Kata sandi ditulis di sini karena memang tidak rahasia: ini akun contoh
+  /// untuk mencoba, bukan akun sungguhan. Ganti kata sandinya di server kalau
+  /// aplikasinya dipakai orang lain.
+  ///
+  /// Bentuknya harus email yang sah (ada titik setelah '@') karena aturan
+  /// validasi yang sama juga berlaku di server — lihat routes/auth.js.
+  static const String emailAkunDemo = 'demo@taskly.test';
+  static const String sandiAkunDemo = 'demo-taskly';
 }

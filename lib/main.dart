@@ -1,13 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import 'controllers/auth_controller.dart';
 import 'controllers/tugas_controller.dart';
 import 'core/app_routes.dart';
-import 'screens/main_shell.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // AuthController lebih dulu: PintuMasuk (layar pertama) memakainya untuk
+  // memutuskan apakah pengguna langsung masuk atau harus login.
+  Get.put(AuthController());
   Get.put(TugasController());
+
   runApp(const TasklyApp());
 }
 
@@ -33,14 +38,15 @@ class TasklyApp extends StatelessWidget {
         ),
         fontFamily: 'Roboto',
       ),
-      // Halaman pertama tetap MainShell, sama seperti `home:` sebelumnya.
-      initialRoute: AppRoutes.home,
+      // Halaman pertama adalah PintuMasuk: menentukan MainShell atau layar
+      // masuk sesuai sesi yang tersimpan.
+      initialRoute: AppRoutes.pembuka,
       getPages: AppRoutes.routes,
-      // Fallback: kalau ada rute tak dikenal, tampilkan MainShell
+      // Fallback: kalau ada rute tak dikenal, tampilkan PintuMasuk
       // (bukan layar error), supaya deep-link yang salah tidak mematikan app.
       unknownRoute: GetPage<dynamic>(
         name: '/not-found',
-        page: () => const MainShell(),
+        page: () => const PintuMasuk(),
       ),
     );
   }

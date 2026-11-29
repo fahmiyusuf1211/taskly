@@ -1,9 +1,11 @@
 import 'package:get/get.dart';
 
+import '../core/app_routes.dart';
 import '../models/mata_kuliah_model.dart';
 import '../models/task_model.dart';
 import '../services/api_exception.dart';
 import '../services/api_service.dart';
+import 'auth_controller.dart';
 
 class TugasController extends GetxController {
   TugasController({ApiService? apiService}) : _api = apiService ?? ApiService();
@@ -19,13 +21,42 @@ class TugasController extends GetxController {
   @override
   void onInit() {
     super.onInit();
-    muatDataAwal();
+
+    // Data baru boleh dimuat kalau sudah masuk. Tanpa penjagaan ini, controller
+    // menembak /api/tugas sebelum pengguna login dan dijawab 401 — dan karena
+    // controller ini dibuat sekali di main(), pemuatannya juga jadi terlalu
+    // dini untuk pengguna yang baru masuk kemudian.
+    //
+    // Kalau sudah masuk (mis. aplikasi dibuka kembali dengan sesi tersimpan),
+    // pemuatannya dijalankan seperti biasa.
+    if (Get.isRegistered<AuthController>() && Get.find<AuthController>().sudahMasuk) {
+      muatDataAwal();
+    } else {
+      isLoading.value = false;
+    }
   }
 
   @override
   void onClose() {
     _api.close();
     super.onClose();
+  }
+
+  /// Membersihkan data yang dipegang lalu memuat ulang dari server.
+  ///
+  /// Dipanggil setelah berhasil masuk. Wajib, karena [TugasController] dibuat
+  /// sekali saat aplikasi dijalankan dan [onInit] sengaja tidak memuat apa pun
+  /// selama pengguna belum masuk.
+  ///
+  /// `isLoading` di-set true lebih dulu supaya layar menampilkan indikator,
+  /// bukan daftar kosong — kalau tidak, pengguna melihat "Belum ada tugas"
+  /// sekejap padahal datanya masih dalam perjalanan.
+  Future<void> muatUntukPenggunaBaru() async {
+    isLoading.value = true;
+    tugasList.clear();
+    mataKuliahList.clear();
+    errorMessage.value = null;
+    await muatDataAwal();
   }
 
   Future<void> muatDataAwal() async {
@@ -41,6 +72,14 @@ class TugasController extends GetxController {
       mataKuliahList.assignAll(hasil[0] as List<MataKuliahModel>);
       tugasList.assignAll(hasil[1] as List<TaskModel>);
     } on ApiException catch (e) {
+      // 401 = sesi tidak berlaku lagi (kedaluwarsa atau dicabut dari perangkat
+      // lain). Tidak ada gunanya menampilkan pesan error di layar data —
+      // pengguna dikembalikan ke layar masuk untuk memasukkan sandi lagi.
+      if (e.isUnauthorized) {
+        await Get.find<AuthController>().sesiHabis();
+        Get.offAllNamed<void>(AppRoutes.masuk);
+        return;
+      }
       errorMessage.value = e.message;
     } catch (_) {
       errorMessage.value = 'Terjadi kesalahan tak terduga saat memuat data.';

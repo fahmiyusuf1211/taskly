@@ -1,11 +1,15 @@
+import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import '../controllers/auth_controller.dart';
 import '../models/mata_kuliah_model.dart';
 import '../models/task_model.dart';
 import '../screens/add_task_screen.dart';
 import '../screens/detail_task_screen.dart';
 import '../screens/main_shell.dart';
+import '../screens/masuk_screen.dart';
 import '../screens/mata_kuliah_screen.dart';
+import 'app_colors.dart';
 
 /// Seluruh aturan navigasi aplikasi ada di file ini.
 ///
@@ -21,9 +25,14 @@ class AppRoutes {
   const AppRoutes._();
 
   static const String home = '/';
+  static const String masuk = '/masuk';
   static const String mataKuliah = '/mata-kuliah';
   static const String tambahTugas = '/tugas/tambah';
   static const String detailTugas = '/tugas/detail';
+
+  /// Layar pertama saat aplikasi dibuka. Menentukan ke mana pengguna diarahkan
+  /// berdasarkan sesi yang tersimpan — lihat [PintuMasuk] di bawah.
+  static const String pembuka = '/pembuka';
 
   /// Rute yang menerima argumen berupa objek.
   ///
@@ -33,8 +42,16 @@ class AppRoutes {
   /// tidak sesuai, pesan errornya jelas — bukan null yang membingungkan.
   static List<GetPage<dynamic>> get routes => [
         GetPage<dynamic>(
+          name: pembuka,
+          page: () => const PintuMasuk(),
+        ),
+        GetPage<dynamic>(
           name: home,
           page: () => const MainShell(),
+        ),
+        GetPage<dynamic>(
+          name: masuk,
+          page: () => const MasukScreen(),
         ),
         GetPage<dynamic>(
           name: mataKuliah,
@@ -80,6 +97,45 @@ class AppRoutes {
       );
     }
     return args;
+  }
+}
+
+/// Layar pertama aplikasi: memutuskan MainShell atau layar masuk.
+///
+/// Dipisah dari [MainShell] supaya keputusannya diambil SEBELUM layar data
+/// dibangun. Kalau [MainShell] yang memeriksa sendiri, ia akan sempat memanggil
+/// API tanpa token dan hanya menghasilkan pesan error yang membingungkan.
+///
+/// Pola `.obs`/`Obx` sama dengan layar lain di aplikasi ini.
+class PintuMasuk extends StatefulWidget {
+  const PintuMasuk({super.key});
+
+  @override
+  State<PintuMasuk> createState() => _PintuMasukState();
+}
+
+class _PintuMasukState extends State<PintuMasuk> {
+  @override
+  void initState() {
+    super.initState();
+    _tentukan();
+  }
+
+  Future<void> _tentukan() async {
+    final auth = Get.find<AuthController>();
+    await auth.muatSesi();
+    if (!mounted) return;
+
+    Get.offAllNamed<void>(auth.sudahMasuk ? AppRoutes.home : AppRoutes.masuk);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Hanya tampil sekejap, selama sesi dibaca.
+    return const Scaffold(
+      backgroundColor: AppColors.background,
+      body: Center(child: CircularProgressIndicator()),
+    );
   }
 }
 

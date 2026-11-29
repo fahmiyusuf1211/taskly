@@ -1,16 +1,21 @@
 import 'dart:convert';
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:taskly/controllers/auth_controller.dart';
 import 'package:taskly/controllers/tugas_controller.dart';
 import 'package:taskly/core/app_routes.dart';
 import 'package:taskly/main.dart';
 import 'package:taskly/models/mata_kuliah_model.dart';
 import 'package:taskly/models/pemahaman.dart';
+import 'package:taskly/models/pengguna_model.dart';
 import 'package:taskly/models/task_model.dart';
 import 'package:taskly/screens/detail_task_screen.dart';
+import 'package:taskly/screens/masuk_screen.dart';
 import 'package:taskly/services/api_service.dart';
 
 /// Data uji yang dikirim seolah-olah dari server.
@@ -49,42 +54,80 @@ Map<String, dynamic> _tugasJson() => {
 ApiService _mockApi() => ApiService(
       client: MockClient((request) async {
         final path = request.url.path;
+
+        // Sejak multi-user, MainShell baru memuat data kalau ada sesi. Test
+        // widget yang membuka MainShell karena itu perlu endpoint auth juga.
+        if (path == '/api/auth/me') {
+          return _json({'data': {'user': _penggunaJson()}});
+        }
+        if (path == '/api/auth/login' || path == '/api/auth/register') {
+          return _json({
+            'data': {'token': 'token-uji', 'user': _penggunaJson()},
+          });
+        }
         if (path == '/api/mata-kuliah') {
-          return http.Response(
-            jsonEncode({'data': [_mataKuliahJson()]}),
-            200,
-            headers: {'content-type': 'application/json; charset=utf-8'},
-          );
+          return _json({'data': [_mataKuliahJson()]});
         }
         if (path == '/api/tugas') {
-          return http.Response(
-            jsonEncode({'data': [_tugasJson()]}),
-            200,
-            headers: {'content-type': 'application/json; charset=utf-8'},
-          );
+          return _json({'data': [_tugasJson()]});
         }
-        return http.Response(
-          jsonEncode({'error': 'endpoint $path tidak di-mock'}),
-          404,
-          headers: {'content-type': 'application/json; charset=utf-8'},
-        );
+
+        return _json({'error': 'endpoint $path tidak di-mock'}, 404);
       }),
     );
+
+http.Response _json(Map<String, dynamic> body, [int status = 200]) => http.Response(
+      jsonEncode(body),
+      status,
+      headers: {'content-type': 'application/json; charset=utf-8'},
+    );
+
+Map<String, dynamic> _penggunaJson() => {
+      'id': 'u-1',
+      'email': 'pengguna@uji.test',
+      'nama': 'Pengguna Uji',
+    };
 
 /// Daftarkan controller dengan API tiruan, layaknya `main()` pada aplikasi
 /// sungguhan. Wajib dipanggil sebelum [TasklyApp] di-pump: kalau tidak,
 /// `Get.find<TugasController>()` di MainShell melempar
 /// "TugasController not found".
-void _daftarkanController() {
-  Get.put(TugasController(apiService: _mockApi()));
+///
+/// Urutannya penting: pengguna dipasang pada AuthController LEBIH DULU, karena
+/// TugasController tidak memuat data saat [onInit] kalau belum ada sesi.
+Future<void> _daftarkanController({bool sudahMasuk = true}) async {
+  // PintuMasuk membaca sesi tersimpan lewat SharedPreferences. Di test
+  // plugin-nya tidak ada, jadi isinya dikosongkan lebih dulu — kalau tidak,
+  // pembacaannya melempar MissingPluginException.
+  SharedPreferences.setMockInitialValues({});
+
+  final api = _mockApi();
+  final auth = Get.put(AuthController(apiService: api));
+
+  if (sudahMasuk) {
+    auth.pengguna.value = PenggunaModel.fromJson(_penggunaJson());
+  }
+
+  final tugas = Get.put(TugasController(apiService: api));
+  if (sudahMasuk) {
+    // Data dimuat lebih dulu supaya layar tidak perlu menunggu di tengah test.
+    await tugas.muatDataAwal();
+  }
 }
 
 /// Membungkus [TasklyApp] (yang sudah berisi GetMaterialApp + getPages) dan
 /// memastikan widget tree dibersihkan setelah tiap test.
+///
+/// Menuju [pumpAndSettle] saja tidak cukup: layar pertama (PintuMasuk)
+/// menampilkan CircularProgressIndicator, animasi yang tidak pernah berhenti,
+/// sehingga pumpAndSettle menunggu selamanya. Karena itu dibuat beberapa frame
+/// manual dulu supaya perpindahan layarnya selesai.
 Future<void> _pumpApp(WidgetTester tester) async {
   addTearDown(Get.reset);
   await tester.pumpWidget(const TasklyApp());
-  await tester.pumpAndSettle();
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 400));
+  await tester.pumpAndSettle(const Duration(milliseconds: 100));
 }
 
 void main() {
@@ -123,7 +166,7 @@ void main() {
 
   group('Widget Tests', () {
     testWidgets('Smoke test render TasklyApp dan navigasi utama', (WidgetTester tester) async {
-      _daftarkanController();
+      await _daftarkanController();
       await _pumpApp(tester);
 
       // Cek tulisan Taskly pada Dashboard dan 5 bottom nav items asli
@@ -233,6 +276,123 @@ void main() {
   });
 
   // ---------------------------------------------------------------------
+  // Layar masuk.
+  //
+  // Sesi disimpan lewat SharedPreferences. Di test, plugin-nya tidak tersedia
+  // tanpa mock khusus — dan itu justru berguna: yang diuji di sini adalah
+  // tampilan dan alurnya (tombol, mode daftar, pesan gagal), bukan
+  // penyimpanannya.
+  // ---------------------------------------------------------------------
+  group('Layar masuk', () {
+    Future<void> siapkan(WidgetTester tester, {bool sedangProses = false}) async {
+      addTearDown(Get.reset);
+      SharedPreferences.setMockInitialValues({});
+
+      final auth = AuthController(apiService: _mockApi());
+      auth.sedangProses.value = sedangProses;
+      Get.put(auth);
+
+      // Layar memuat data tugas setelah berhasil masuk, jadi controller-nya
+      // perlu ada — kalau tidak, Get.find melempar "TugasController not found"
+      // pada test yang mengirim formulir.
+      Get.put(TugasController(apiService: _mockApi()));
+
+      await tester.pumpWidget(
+        GetMaterialApp(
+          home: const MasukScreen(),
+          getPages: AppRoutes.routes,
+        ),
+      );
+
+      // pump(), bukan pumpAndSettle(): saat sedangProses true, layar
+      // menampilkan CircularProgressIndicator yang berputar terus, sehingga
+      // pumpAndSettle tidak akan pernah selesai.
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+
+    testWidgets('menampilkan formulir masuk dan tombol akun demo', (tester) async {
+      await siapkan(tester);
+
+      expect(find.text('Taskly'), findsOneWidget);
+      expect(find.text('Masuk'), findsWidgets);
+      expect(find.text('Email atau nama pengguna'), findsOneWidget);
+      expect(find.text('Kata Sandi'), findsOneWidget);
+      // Satu tombol pintas akun demo — inti permintaan Mukti.
+      expect(find.text('Masuk sebagai akun demo'), findsOneWidget);
+      // Isian nama hanya muncul di mode daftar.
+      expect(find.text('Nama'), findsNothing);
+    });
+
+    testWidgets('beralih ke mode daftar memunculkan isian nama', (tester) async {
+      await siapkan(tester);
+
+      await tester.tap(find.text('Daftar'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Nama'), findsOneWidget);
+      expect(find.text('Buat Akun'), findsOneWidget);
+    });
+
+    testWidgets('tombol utama mati saat proses berjalan', (tester) async {
+      await siapkan(tester, sedangProses: true);
+
+      // Saat sibuk, isi tombolnya berubah jadi indikator berputar — jadi
+      // dicari lewat tipe, bukan lewat tulisannya.
+      final tombol = tester.widget<ElevatedButton>(find.byType(ElevatedButton));
+      expect(tombol.onPressed, isNull);
+
+      // Tombol akun demo juga ikut mati, supaya tidak ada dua permintaan jalan.
+      final demo = tester.widget<OutlinedButton>(find.byType(OutlinedButton));
+      expect(demo.onPressed, isNull);
+    });
+
+    testWidgets('pilihan Masuk/Daftar dikunci saat proses berjalan', (tester) async {
+      await siapkan(tester, sedangProses: true);
+
+      final pilihan = tester.widget<SegmentedButton<bool>>(
+        find.byType(SegmentedButton<bool>),
+      );
+      expect(pilihan.onSelectionChanged, isNull);
+    });
+
+    // Validasi sebelum dikirim ke server: menghemat satu perjalanan bolak-balik
+    // dan pesannya bisa lebih cepat.
+    testWidgets('identitas kosong tidak dikirim', (tester) async {
+      await siapkan(tester);
+
+      await tester.tap(find.widgetWithText(ElevatedButton, 'Masuk'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Wajib diisi'), findsWidgets);
+    });
+
+    testWidgets('bentuk email yang salah ditolak sebelum dikirim', (tester) async {
+      await siapkan(tester);
+
+      await tester.enterText(find.byType(TextFormField).first, 'bukan@email');
+      await tester.enterText(find.byType(TextFormField).last, 'rahasia123');
+      await tester.tap(find.widgetWithText(ElevatedButton, 'Masuk'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Format email tidak valid'), findsOneWidget);
+    });
+
+    testWidgets('nama pengguna tanpa @ diterima', (tester) async {
+      await siapkan(tester);
+
+      await tester.enterText(find.byType(TextFormField).first, 'fahmi');
+      await tester.enterText(find.byType(TextFormField).last, 'rahasia123');
+      await tester.tap(find.widgetWithText(ElevatedButton, 'Masuk'));
+      await tester.pumpAndSettle();
+
+      // Tidak ada keluhan bentuk; kegagalan hanya mungkin datang dari server.
+      expect(find.text('Format email tidak valid'), findsNothing);
+      expect(find.text('Wajib diisi'), findsNothing);
+    });
+  });
+
+  // ---------------------------------------------------------------------
   // Navigasi GetX.
   //
   // Test di atas hanya memastikan layar pertama ter-render. Grup ini
@@ -245,6 +405,8 @@ void main() {
       final names = AppRoutes.routes.map((r) => r.name).toList();
 
       expect(names, containsAll(<String>[
+        AppRoutes.pembuka,
+        AppRoutes.masuk,
         AppRoutes.home,
         AppRoutes.mataKuliah,
         AppRoutes.tambahTugas,
@@ -254,7 +416,7 @@ void main() {
     });
 
     testWidgets('Home -> Schedule -> kelola mata kuliah lewat Get.toNamed', (tester) async {
-      _daftarkanController();
+      await _daftarkanController();
       await _pumpApp(tester);
 
       // Tab Schedule masih memakai IndexedStack (bukan rute), jadi diklik biasa.
@@ -278,7 +440,7 @@ void main() {
     testWidgets('Rute tambahTugas menerima argumen dan menampilkan form', (tester) async {
       final mk = MataKuliahModel(id: 'mk-1', nama: 'Basis Data', sks: 3);
 
-      _daftarkanController();
+      await _daftarkanController();
       await _pumpApp(tester);
 
       Get.toNamed<void>(

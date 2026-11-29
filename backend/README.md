@@ -273,8 +273,14 @@ ssh taskly 'sudo -u postgres psql -d taskly -f /tmp/migrate-multiuser.sql'
 ```
 
 Isi migrasi: mengumpulkan semua data yang belum berpemilik ke satu akun demo
-(`demo@taskly`, kata sandi `demo-taskly` — **ganti setelah dipakai**), lalu
-menjadikan `user_id` wajib. Aman dijalankan pada database kosong.
+(`demo@taskly.test`, kata sandi `demo-taskly`), lalu menjadikan `user_id` wajib.
+Aman dijalankan pada database kosong.
+
+Akun demo itu sama dengan yang dipakai tombol **"Masuk sebagai akun demo"** di
+layar masuk aplikasi, jadi data hasil migrasi langsung bisa dilihat tanpa
+mendaftar. Kata sandinya ditulis di `lib/core/config.dart` — memang tidak
+rahasia karena akun ini cuma untuk mencoba. Kalau aplikasinya dipakai orang
+lain, ganti kata sandi akun itu di server dan sesuaikan nilainya di sana.
 
 ### Menguji API
 

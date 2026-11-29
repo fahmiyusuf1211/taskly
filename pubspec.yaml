@@ -38,6 +38,10 @@ dependencies:
   # HTTP client untuk memanggil REST API backend Taskly.
   http: ^1.2.2
 
+  # Menyimpan token sesi di perangkat, supaya tidak perlu masuk lagi setiap
+  # membuka aplikasi.
+  shared_preferences: ^2.3.2
+
   # GetX: routing terpusat (semua rute di lib/core/app_routes.dart).
   # Hanya dipakai untuk navigasi — state management tetap setState seperti
   # sebelumnya, supaya tampilan tidak berubah sama sekali.
