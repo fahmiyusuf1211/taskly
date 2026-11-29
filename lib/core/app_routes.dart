@@ -98,9 +98,9 @@ class MataKuliahArgs {
 
   final List<MataKuliahModel> mataKuliahList;
   final List<TaskModel> tasks;
-  final ValueChanged<MataKuliahModel> onAddMataKuliah;
-  final ValueChanged<MataKuliahModel> onUpdateMataKuliah;
-  final ValueChanged<String> onDeleteMataKuliah;
+  final Future<void> Function(MataKuliahModel) onAddMataKuliah;
+  final Future<void> Function(MataKuliahModel) onUpdateMataKuliah;
+  final Future<void> Function(String) onDeleteMataKuliah;
 }
 
 /// Argumen untuk [AppRoutes.tambahTugas].

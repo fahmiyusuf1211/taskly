@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+
+import '../controllers/tugas_controller.dart';
 import '../core/app_colors.dart';
 import '../core/app_routes.dart';
 import '../models/mata_kuliah_model.dart';
@@ -18,102 +20,26 @@ class MainShell extends StatefulWidget {
 }
 
 class _MainShellState extends State<MainShell> {
+  final TugasController _c = Get.find<TugasController>();
   int _index = 0;
 
-  // Data Awal Mata Kuliah
-  final List<MataKuliahModel> _mataKuliahList = [
-    MataKuliahModel(id: 'mk-1', nama: 'Pemrograman Mobile', sks: 3),
-    MataKuliahModel(id: 'mk-2', nama: 'Basis Data', sks: 3),
-    MataKuliahModel(id: 'mk-3', nama: 'Rekayasa Perangkat Lunak', sks: 2),
-    MataKuliahModel(id: 'mk-4', nama: 'Kecerdasan Buatan', sks: 4),
-  ];
-
-  // Data Awal Tugas
-  late final List<TaskModel> _tasks = [
-    TaskModel(
-      id: 't-1',
-      title: 'Membuat laporan praktikum Modul 13',
-      mataKuliah: _mataKuliahList[0],
-      deadline: DateTime.now().add(const Duration(days: 1)),
-      pemahaman: 2, // Masih bingung -> pembilang tinggi, sisa 1 hari -> KRITIS
-      description: 'Laporan 5 bab dan pengujian aplikasi flutter.',
-    ),
-    TaskModel(
-      id: 't-2',
-      title: 'Perancangan ERD dan Skema Tabel',
-      mataKuliah: _mataKuliahList[1],
-      deadline: DateTime.now().add(const Duration(days: 3)),
-      pemahaman: 3,
-      description: 'Normalisasi 3NF dan pembuatan foreign key.',
-    ),
-    TaskModel(
-      id: 't-3',
-      title: 'Membaca modul Neural Network',
-      mataKuliah: _mataKuliahList[3],
-      deadline: DateTime.now().add(const Duration(days: 7)),
-      pemahaman: 4,
-      description: 'Review arsitektur Multi-Layer Perceptron.',
-    ),
-  ];
-
-  // Handler Mata Kuliah
-  void _addMataKuliah(MataKuliahModel mk) {
-    setState(() => _mataKuliahList.add(mk));
-  }
-
-  void _updateMataKuliah(MataKuliahModel updated) {
-    setState(() {
-      final index = _mataKuliahList.indexWhere((mk) => mk.id == updated.id);
-      if (index != -1) {
-        _mataKuliahList[index] = updated;
-        for (var i = 0; i < _tasks.length; i++) {
-          if (_tasks[i].mataKuliah.id == updated.id) {
-            _tasks[i] = _tasks[i].copyWith(mataKuliah: updated);
-          }
-        }
-      }
-    });
-  }
-
-  void _deleteMataKuliah(String id) {
-    setState(() {
-      _mataKuliahList.removeWhere((mk) => mk.id == id);
-      _tasks.removeWhere((t) => t.mataKuliah.id == id);
-    });
-  }
-
-  // Handler Tugas
-  void _addTask(TaskModel task) {
-    setState(() => _tasks.insert(0, task));
-  }
-
-  void _updateTask(TaskModel updated) {
-    setState(() {
-      final index = _tasks.indexWhere((t) => t.id == updated.id);
-      if (index != -1) {
-        _tasks[index] = updated;
-      }
-    });
-  }
-
-  void _deleteTask(String id) {
-    setState(() => _tasks.removeWhere((t) => t.id == id));
-  }
-
-  void _toggleTaskStatus(TaskModel task) {
-    setState(() {
-      task.status = task.status == TaskStatus.completed
-          ? TaskStatus.todo
-          : TaskStatus.completed;
-    });
-  }
+  // Placeholder handler untuk tahap 1; akan disambungkan ke TugasController
+  // pada langkah berikutnya sesuai urutan README-MIGRASI.md.
+  Future<void> _addMataKuliah(MataKuliahModel mk) => _c.tambahMataKuliah(mk);
+  Future<void> _updateMataKuliah(MataKuliahModel updated) =>
+      _c.updateMataKuliah(updated);
+  Future<void> _deleteMataKuliah(String id) => _c.hapusMataKuliah(id);
+  Future<void> _addTask(TaskModel task) => _c.tambahTugas(task);
+  Future<void> _updateTask(TaskModel updated) => _c.updateTugas(updated);
+  Future<void> _deleteTask(String id) => _c.hapusTugas(id);
+  Future<void> _toggleTaskStatus(TaskModel task) => _c.toggleStatusTugas(task);
 
   void _openMataKuliah() {
     Get.toNamed<void>(
       AppRoutes.mataKuliah,
       arguments: MataKuliahArgs(
-        mataKuliahList: _mataKuliahList,
-        tasks: _tasks,
+        mataKuliahList: List<MataKuliahModel>.of(_c.mataKuliahList),
+        tasks: List<TaskModel>.of(_c.tugasList),
         onAddMataKuliah: _addMataKuliah,
         onUpdateMataKuliah: _updateMataKuliah,
         onDeleteMataKuliah: _deleteMataKuliah,
@@ -121,17 +47,62 @@ class _MainShellState extends State<MainShell> {
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
+  Widget _buildBody() {
+    if (_c.isLoading.value) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    if (_c.errorMessage.value != null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(Icons.cloud_off, size: 48, color: AppColors.muted),
+              const SizedBox(height: 12),
+              Text(_c.errorMessage.value!, textAlign: TextAlign.center),
+              const SizedBox(height: 16),
+              ElevatedButton(
+                onPressed: _c.muatDataAwal,
+                child: const Text('Coba lagi'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    if (_c.tugasList.isEmpty) {
+      return const Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.task_alt, size: 48, color: AppColors.muted),
+            SizedBox(height: 12),
+            Text('Belum ada tugas.'),
+            SizedBox(height: 8),
+            Text(
+              'Tekan tombol Tambah untuk membuat yang pertama.',
+              style: TextStyle(color: AppColors.muted),
+            ),
+          ],
+        ),
+      );
+    }
+
+    final currentTasks = List<TaskModel>.of(_c.tugasList);
+    final currentMataKuliah = List<MataKuliahModel>.of(_c.mataKuliahList);
+
     final pages = [
       DashboardScreen(
-        tasks: _tasks,
+        tasks: currentTasks,
         onNavigate: (i) => setState(() => _index = i),
         onTaskChanged: _toggleTaskStatus,
       ),
       TasksScreen(
-        tasks: _tasks,
-        mataKuliahList: _mataKuliahList,
+        tasks: currentTasks,
+        mataKuliahList: currentMataKuliah,
         onAdd: _addTask,
         onUpdate: _updateTask,
         onDelete: _deleteTask,
@@ -140,12 +111,17 @@ class _MainShellState extends State<MainShell> {
       ScheduleScreen(
         onManageMataKuliah: _openMataKuliah,
       ),
-      StatisticsScreen(tasks: _tasks),
+      StatisticsScreen(tasks: currentTasks),
       const ProfileScreen(),
     ];
 
+    return IndexedStack(index: _index, children: pages);
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return Scaffold(
-      body: SafeArea(child: IndexedStack(index: _index, children: pages)),
+      body: SafeArea(child: Obx(_buildBody)),
       bottomNavigationBar: Container(
         decoration: const BoxDecoration(
           color: Colors.white,
