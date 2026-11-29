@@ -19,8 +19,8 @@ class DetailTaskScreen extends StatefulWidget {
 
   final TaskModel task;
   final List<MataKuliahModel> mataKuliahList;
-  final ValueChanged<TaskModel> onUpdateTask;
-  final ValueChanged<String> onDeleteTask;
+  final Future<void> Function(TaskModel) onUpdateTask;
+  final Future<void> Function(String) onDeleteTask;
 
   @override
   State<DetailTaskScreen> createState() => _DetailTaskScreenState();
@@ -35,14 +35,27 @@ class _DetailTaskScreenState extends State<DetailTaskScreen> {
     _task = widget.task;
   }
 
-  void _toggleStatus() {
-    final newStatus = _task.status == TaskStatus.completed
+  Future<void> _toggleStatus() async {
+    final statusLama = _task.status;
+    final newStatus = statusLama == TaskStatus.completed
         ? TaskStatus.todo
         : TaskStatus.completed;
     final updated = _task.copyWith(status: newStatus);
-    setState(() => _task = updated);
-    widget.onUpdateTask(updated);
 
+    // Optimistic: tampilan berubah dulu supaya terasa responsif.
+    setState(() => _task = updated);
+
+    try {
+      await widget.onUpdateTask(updated);
+    } catch (_) {
+      // Server menolak. Kembalikan status semula; pesan error sudah
+      // ditampilkan TugasController, jadi di sini cukup revert dan jangan
+      // mengaku berhasil.
+      if (mounted) setState(() => _task = _task.copyWith(status: statusLama));
+      return;
+    }
+
+    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
@@ -69,11 +82,23 @@ class _DetailTaskScreenState extends State<DetailTaskScreen> {
     final result = rawResult;
 
     if (result.isDeleted) {
-      widget.onDeleteTask(_task.id);
+      // Tunggu server dulu. Kalau gagal, halaman jangan ditutup — biar
+      // pengguna tahu tugasnya sebenarnya belum terhapus.
+      try {
+        await widget.onDeleteTask(_task.id);
+      } catch (_) {
+        return;
+      }
+      if (!mounted) return;
       Get.back();
     } else {
+      try {
+        await widget.onUpdateTask(result.task);
+      } catch (_) {
+        return;
+      }
+      if (!mounted) return;
       setState(() => _task = result.task);
-      widget.onUpdateTask(result.task);
     }
   }
 
@@ -104,9 +129,17 @@ class _DetailTaskScreenState extends State<DetailTaskScreen> {
                 side: const BorderSide(color: AppColors.ink, width: 1.5),
               ),
             ),
-            onPressed: () {
-              widget.onDeleteTask(_task.id);
-              Navigator.pop(ctx);
+            onPressed: () async {
+              try {
+                await widget.onDeleteTask(_task.id);
+              } catch (_) {
+                // Gagal terhapus: tutup dialog saja, halaman detail tetap
+                // terbuka. Pesan error sudah ditampilkan TugasController.
+                if (ctx.mounted) Navigator.pop(ctx);
+                return;
+              }
+              if (ctx.mounted) Navigator.pop(ctx);
+              if (!mounted) return;
               Navigator.pop(context);
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(

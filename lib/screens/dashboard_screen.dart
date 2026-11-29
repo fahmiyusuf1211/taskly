@@ -20,7 +20,7 @@ class DashboardScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final completed = tasks.where((t) => t.status == TaskStatus.completed).length;
     final progress = tasks.isEmpty ? 0.0 : completed / tasks.length;
-    const firstName = 'Nailul';
+    const firstName = 'Fahmi Yusuf';
 
     // Prioritaskan tugas yang belum selesai dan urutkan berdasarkan skor tertinggi
     final sortedUpcoming = List<TaskModel>.from(tasks)
@@ -58,7 +58,7 @@ class DashboardScreen extends StatelessWidget {
             CircleAvatar(
               backgroundColor: AppColors.yellow,
               child: const Text(
-                'N',
+                'F',
                 style: TextStyle(fontWeight: FontWeight.w900, color: AppColors.ink),
               ),
             ),

@@ -22,7 +22,7 @@ class TasksScreen extends StatefulWidget {
   final List<MataKuliahModel> mataKuliahList;
   final Future<void> Function(TaskModel) onAdd;
   final Future<void> Function(TaskModel) onUpdate;
-  final ValueChanged<String> onDelete;
+  final Future<void> Function(String) onDelete;
   final ValueChanged<TaskModel> onTaskChanged;
 
   @override
