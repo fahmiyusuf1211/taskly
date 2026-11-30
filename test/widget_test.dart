@@ -238,13 +238,15 @@ void main() {
         ),
       );
 
-      await tester.tap(find.text('Tandai Selesai'));
+      await tester.tap(find.text('Selesai'));
       await tester.pumpAndSettle();
 
       // Pesan sukses tidak boleh muncul di mana pun.
       expect(find.textContaining('Tugas ditandai selesai'), findsNothing);
-      // Dan tombolnya kembali ke keadaan semula (optimistic update dibatalkan).
-      expect(find.text('Tandai Selesai'), findsOneWidget);
+      // Dan statusnya kembali ke semula: judul tidak lagi dicoret
+      // (optimistic update dibatalkan).
+      final judul = tester.widget<Text>(find.text('Latihan SQL Join'));
+      expect(judul.style?.decoration, isNot(TextDecoration.lineThrough));
     });
 
     testWidgets('toggle status sukses -> pesan sukses muncul', (tester) async {
@@ -268,7 +270,7 @@ void main() {
         ),
       );
 
-      await tester.tap(find.text('Tandai Selesai'));
+      await tester.tap(find.text('Selesai'));
       await tester.pumpAndSettle();
 
       expect(find.textContaining('Tugas ditandai selesai'), findsOneWidget);
