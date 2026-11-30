@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../controllers/auth_controller.dart';
+import '../controllers/tugas_controller.dart';
 import '../models/mata_kuliah_model.dart';
 import '../models/task_model.dart';
 import '../screens/add_task_screen.dart';
@@ -125,6 +126,19 @@ class _PintuMasukState extends State<PintuMasuk> {
     final auth = Get.find<AuthController>();
     await auth.muatSesi();
     if (!mounted) return;
+
+    // Auto-login (sesi tersimpan) harus memuat data juga, sama seperti login
+    // manual di layar masuk. Tanpa ini, TugasController tetap kosong: onInit-nya
+    // dijalankan di main() ketika sesi belum terbaca, sehingga guard-nya melewatkan
+    // pemuatan — dan pengguna yang buka ulang aplikasi melihat "Belum ada tugas"
+    // padahal datanya ada di server.
+    if (auth.sudahMasuk) {
+      await Get.find<TugasController>().muatUntukPenggunaBaru();
+      if (!mounted) return;
+      // muatDataAwal bisa menemukan sesi yang sudah tidak berlaku (401) dan
+      // mengalihkan ke layar masuk. Jangan timpa pengalihan itu.
+      if (!auth.sudahMasuk) return;
+    }
 
     Get.offAllNamed<void>(auth.sudahMasuk ? AppRoutes.home : AppRoutes.masuk);
   }
