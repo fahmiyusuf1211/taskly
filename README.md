@@ -80,6 +80,32 @@ Setiap tugas menampilkan lencana urgensi dinamis berbasis ambang batas:
 
 ---
 
+## 📱 Tangkapan Layar Aplikasi
+
+Bukan sekadar rancangan: potret aplikasi yang benar-benar berjalan (dibangun dari
+`main.dart` versi terbaru, dijalankan di emulator Android, terhubung ke backend
+produksi).
+
+<table>
+<tr>
+<td align="center" width="25%"><img src="docs/screenshots/0_login.jpg" width="200" alt="Layar masuk"><br><b>Masuk / Daftar</b><br><sub>Email atau nama pengguna, sesi tersimpan</sub></td>
+<td align="center" width="25%"><img src="docs/screenshots/1_home.jpg" width="200" alt="Beranda"><br><b>Beranda</b><br><sub>Progres penyelesaian &amp; tugas mendesak</sub></td>
+<td align="center" width="25%"><img src="docs/screenshots/2_tasks.jpg" width="200" alt="Daftar tugas"><br><b>Daftar Tugas</b><br><sub>Terurut skor + chip filter status</sub></td>
+<td align="center" width="25%"><img src="docs/screenshots/3_detail.jpg" width="200" alt="Detail tugas"><br><b>Detail Tugas</b><br><sub>Countdown, breakdown skor, status</sub></td>
+</tr>
+<tr>
+<td align="center" width="25%"><img src="docs/screenshots/4_form.jpg" width="200" alt="Form tambah tugas"><br><b>Tambah / Ubah Tugas</b><br><sub>Matkul, deadline, skala pemahaman 1–5</sub></td>
+<td align="center" width="25%"><img src="docs/screenshots/5_schedule.jpg" width="200" alt="Jadwal"><br><b>Jadwal &amp; Mata Kuliah</b><br><sub>Preview agenda + kelola bobot SKS</sub></td>
+<td align="center" width="25%"><img src="docs/screenshots/6_stats.jpg" width="200" alt="Statistik"><br><b>Statistik</b><br><sub>Rasio penyelesaian tugas</sub></td>
+<td align="center" width="25%"><img src="docs/screenshots/7_profile.jpg" width="200" alt="Profil"><br><b>Profil</b><br><sub>Identitas akun &amp; keluar</sub></td>
+</tr>
+</table>
+
+> Tangkapan layar memakai akun demo (`demo@taskly.test`). Semua gambar diambil
+> dari aplikasi berjalan, bukan mockup.
+
+---
+
 ## 🎨 Rancangan Antarmuka (Wireframe & Desain Neo-Brutalism)
 
 Aplikasi mengadopsi estetika antarmuka **Neo-Brutalism** (`NeoCard`, border tebal kontras `2px`, solid offset shadow `Offset(3,3)`, dan palet warna energetik) yang mengadaptasi rancangan wireframe 4 halaman utama:
@@ -120,7 +146,7 @@ Formulir ganda untuk membuat tugas baru maupun memperbarui tugas yang sudah ada.
 Dibuka saat kartu tugas diketuk.
 - Angka besar *countdown* sisa hari menuju deadline.
 - Rincian tabel: mata kuliah, bobot SKS, pemahaman materi, skor prioritas, deskripsi lengkap, dan status.
-- Aksi ganti status pengerjaan cepat dan tombol edit/hapus.
+- Aksi ganti status pengerjaan cepat (**Belum / Proses / Selesai** — sama dengan chip filter di daftar tugas) dan tombol edit/hapus.
 
 </td>
 </tr>
