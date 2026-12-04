@@ -165,6 +165,33 @@ class AuthController extends GetxController {
     pengguna.value = null;
   }
 
+  /// Mengubah nama tampilan lalu memperbarui sesi tersimpan.
+  ///
+  /// Tidak lewat [_jalankan] karena server tidak menerbitkan token baru di
+  /// sini — hanya data pengguna yang berubah, token yang lama tetap dipakai.
+  Future<bool> ubahNama(String nama) async {
+    sedangProses.value = true;
+    pesanGagal.value = null;
+
+    try {
+      final terbaru = await _api.ubahNama(nama);
+      final token = ApiConfig.token;
+      if (token != null) {
+        await SesiStore.simpan(token: token, pengguna: terbaru);
+      }
+      pengguna.value = terbaru;
+      return true;
+    } on ApiException catch (e) {
+      pesanGagal.value = e.message;
+      return false;
+    } catch (_) {
+      pesanGagal.value = 'Terjadi kesalahan tak terduga. Coba lagi.';
+      return false;
+    } finally {
+      sedangProses.value = false;
+    }
+  }
+
   bool _pesanKredensialSalah = false;
 
   /// Membungkus alur masuk/daftar: matikan tombol, simpan sesi kalau berhasil,

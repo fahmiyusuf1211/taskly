@@ -61,29 +61,56 @@ class ProfileScreen extends StatelessWidget {
         }),
 
         const SizedBox(height: 20),
-        _setting(Icons.person_outline, 'Edit Profile'),
-        _setting(Icons.notifications_outlined, 'Notification Settings'),
-        _setting(Icons.palette_outlined, 'Appearance'),
-        _setting(Icons.info_outline, 'About Taskly'),
+        _setting(Icons.person_outline, 'Edit Profile', AppRoutes.ubahProfil),
+        _setting(Icons.notifications_outlined, 'Notification Settings', null),
+        _setting(Icons.palette_outlined, 'Appearance', null),
+        _setting(Icons.info_outline, 'About Taskly', null),
         const SizedBox(height: 4),
         _tombolKeluar(auth),
       ],
     );
   }
 
-  Widget _setting(IconData icon, String title) => Padding(
-        padding: const EdgeInsets.only(bottom: 12),
+  /// Baris menu. `rute` null berarti fiturnya belum ada — barisnya tetap
+  /// tampil tapi tidak bisa diklik, supaya tidak terkesan rusak.
+  Widget _setting(IconData icon, String title, String? rute) {
+    final aktif = rute != null;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: aktif ? () => Get.toNamed<void>(rute) : null,
         child: NeoCard(
           child: Row(
             children: [
-              Icon(icon, color: AppColors.primary),
+              Icon(
+                icon,
+                color: aktif ? AppColors.primary : AppColors.muted,
+              ),
               const SizedBox(width: 12),
-              Expanded(child: Text(title, style: const TextStyle(fontWeight: FontWeight.w800))),
-              const Icon(Icons.chevron_right),
+              Expanded(
+                child: Text(
+                  title,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    color: aktif ? AppColors.ink : AppColors.muted,
+                  ),
+                ),
+              ),
+              if (aktif)
+                const Icon(Icons.chevron_right)
+              else
+                const Text(
+                  'Segera',
+                  style: TextStyle(color: AppColors.muted, fontSize: 11),
+                ),
             ],
           ),
         ),
-      );
+      ),
+    );
+  }
 
   /// Gaya tombolnya mengikuti tombol "Hapus Permanen" di layar Mata Kuliah:
   /// merah, tebal, sudut membulat. Dikasih konfirmasi dulu supaya tidak

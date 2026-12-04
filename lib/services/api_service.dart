@@ -94,6 +94,15 @@ class ApiService {
     return PenggunaModel.fromJson(data['user'] as Map<String, dynamic>);
   }
 
+  /// PUT /api/auth/me — mengubah nama tampilan sendiri.
+  ///
+  /// Email tidak ikut: ia identitas untuk masuk, bukan data profil.
+  Future<PenggunaModel> ubahNama(String nama) async {
+    final json = await _send('PUT', '/api/auth/me', body: {'nama': nama});
+    final data = json['data'] as Map<String, dynamic>;
+    return PenggunaModel.fromJson(data['user'] as Map<String, dynamic>);
+  }
+
   ({String token, PenggunaModel pengguna}) _bacaSesi(Map<String, dynamic> json) {
     final data = json['data'] as Map<String, dynamic>;
     return (

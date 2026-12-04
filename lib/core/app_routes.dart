@@ -10,6 +10,7 @@ import '../screens/detail_task_screen.dart';
 import '../screens/main_shell.dart';
 import '../screens/masuk_screen.dart';
 import '../screens/mata_kuliah_screen.dart';
+import '../screens/ubah_profil_screen.dart';
 import 'app_colors.dart';
 
 /// Seluruh aturan navigasi aplikasi ada di file ini.
@@ -30,6 +31,7 @@ class AppRoutes {
   static const String mataKuliah = '/mata-kuliah';
   static const String tambahTugas = '/tugas/tambah';
   static const String detailTugas = '/tugas/detail';
+  static const String ubahProfil = '/profil/ubah';
 
   /// Layar pertama saat aplikasi dibuka. Menentukan ke mana pengguna diarahkan
   /// berdasarkan sesi yang tersimpan — lihat [PintuMasuk] di bawah.
@@ -86,6 +88,10 @@ class AppRoutes {
               onDeleteTask: args.onDeleteTask,
             );
           },
+        ),
+        GetPage<dynamic>(
+          name: ubahProfil,
+          page: () => const UbahProfilScreen(),
         ),
       ];
 
