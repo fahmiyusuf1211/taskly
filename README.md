@@ -1,4 +1,4 @@
-# Taskly (`task-tugas-akhir`)
+# Taskly
 
 Aplikasi mobile Flutter untuk memantau dan memprioritaskan tugas perkuliahan
 berdasarkan bobot mata kuliah (SKS), tingkat pemahaman materi, dan sisa waktu menuju deadline.
@@ -8,6 +8,28 @@ berdasarkan bobot mata kuliah (SKS), tingkat pemahaman materi, dan sisa waktu me
 > belum tentu yang paling penting.
 
 Dibuat untuk memenuhi **Ujian Akhir Semester (UAS) Praktikum Mobile Programming (Kelompok 4)**.
+
+---
+
+## 🔗 Coba Langsung
+
+| | |
+| --- | --- |
+| **Versi web** | <https://taskly.mugtea.my.id> — buka di browser, tidak perlu install |
+| **Unduh APK** | [Halaman Releases](../../releases/latest) — pilih `app-arm64-v8a-release.apk` untuk HP Android modern |
+
+Keduanya tersambung ke backend yang sama, jadi akun yang dibuat di web bisa dipakai di APK.
+
+**Akun demo** (sudah berisi contoh mata kuliah dan tugas):
+
+```
+email    : demo@taskly.test
+password : demo-taskly
+```
+
+Atau pakai tombol **Masuk sebagai akun demo**. Tersedia juga **login Google** di
+Android maupun web — data tiap akun terpisah.
+
 
 ---
 
@@ -85,6 +107,15 @@ Setiap tugas menampilkan lencana urgensi dinamis berbasis ambang batas:
 Bukan sekadar rancangan: potret aplikasi yang benar-benar berjalan (dibangun dari
 `main.dart` versi terbaru, dijalankan di emulator Android, terhubung ke backend
 produksi).
+
+### Versi web
+
+<img src="docs/screenshots/web_login.jpg" width="620" alt="Layar masuk versi web">
+
+Halaman masuk di <https://taskly.mugtea.my.id> — kode Flutter yang sama, dirender ke
+browser. Tombol **Lanjutkan dengan Google** memakai Google Identity Services resmi.
+
+### Versi Android
 
 <table>
 <tr>
@@ -210,3 +241,38 @@ lib/
    ```bash
    flutter run
    ```
+
+---
+
+## 📦 Membangun APK Sendiri
+
+```bash
+flutter build apk --release --split-per-abi
+```
+
+Hasilnya di `build/app/outputs/flutter-apk/`:
+
+| Berkas | Untuk perangkat |
+| --- | --- |
+| `app-arm64-v8a-release.apk` | HP Android 64-bit modern (mayoritas) — **pakai ini** |
+| `app-armeabi-v7a-release.apk` | HP lama 32-bit |
+| `app-x86_64-release.apk` | Emulator / tablet Intel |
+
+Untuk memasang di HP: buka berkas APK-nya, lalu izinkan **"Install unknown apps"**
+saat diminta. APK ini ditandatangani dengan debug key, jadi cukup untuk dibagikan
+dan dipasang manual — tapi tidak bisa diunggah ke Play Store.
+
+---
+
+## 🌐 Menjalankan Versi Web
+
+```bash
+flutter build web --release
+```
+
+Hasilnya di `build/web/`. Backend, nginx, dan sertifikat TLS diatur oleh skrip di
+[`backend/deploy/`](backend/deploy/) — lihat [`backend/README.md`](backend/README.md)
+untuk urutan pemasangannya.
+
+> Login Google di web memerlukan domain sungguhan (bukan IP), karena Google menolak
+> *Authorized JavaScript origin* berupa alamat IP.
