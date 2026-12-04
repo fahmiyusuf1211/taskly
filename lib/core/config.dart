@@ -26,6 +26,28 @@ class ApiConfig {
   /// seluler lambat, tapi tetap cepat gagal kalau server mati.
   static const Duration timeout = Duration(seconds: 10);
 
+  /// Client ID OAuth tipe **Web application** dari Google Cloud Console.
+  ///
+  /// Android memakainya sebagai `serverClientId` — tanpa nilai ini Google tidak
+  /// mengembalikan idToken sama sekali. Client ID tipe Android (yang berisi
+  /// package name + SHA-1) tidak bisa dipakai untuk itu; ia hanya dipakai
+  /// Google untuk mengenali aplikasi yang meminta.
+  ///
+  /// Server memeriksa klaim `aud` di idToken terhadap nilai yang sama
+  /// (`GOOGLE_CLIENT_ID` di .env). Nilainya bukan rahasia — memang ikut
+  /// tertanam di aplikasi.
+  ///
+  /// Bisa diganti saat build tanpa mengedit file:
+  ///   flutter run --dart-define=GOOGLE_CLIENT_ID=...apps.googleusercontent.com
+  static const String googleClientId = String.fromEnvironment(
+    'GOOGLE_CLIENT_ID',
+    // Bukan rahasia: client ID memang ikut tertanam di aplikasi. Client ini
+    // (project PEPMD, 17 Okt 2026) dipakai khusus sebagai audience idToken.
+    defaultValue: '911806924400-nca2682nn49d039b1rlbq6qmrh9264nt.apps.googleusercontent.com',
+  );
+
+  static bool get googleAktif => googleClientId.isNotEmpty;
+
   /// Token sesi yang sedang dipakai, diisi setelah berhasil masuk.
   ///
   /// Disimpan di sini, bukan di dalam [ApiService], karena token berlaku untuk

@@ -46,6 +46,13 @@ dependencies:
   # Hanya dipakai untuk navigasi — state management tetap setState seperti
   # sebelumnya, supaya tampilan tidak berubah sama sekali.
   get: ^4.7.3
+  google_sign_in: ^7.2.0
+
+  # Khusus web: tombol Google digambar Google Identity Services. Lewat
+  # `renderButton` dari paket ini, bukan dari google_sign_in_web — widget
+  # bawaannya tidak pernah tampil (lihat services/google_web_impl.dart).
+  google_identity_services_web: ^0.3.3
+  web: ^1.1.0
 
 dev_dependencies:
   flutter_test:

@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { pool, query } from '../db.js';
 import { buatSesi, hapusSesi, requireAuth } from '../lib/auth.js';
+import { periksaIdTokenGoogle } from '../lib/google.js';
 import { hashPassword, verifyPassword } from '../lib/password.js';
 import { sisipkanMataKuliahDefault } from '../lib/seed-default.js';
 import { asyncRoute, badRequest, requireString } from '../lib/validate.js';
@@ -105,6 +106,68 @@ router.post(
         user: { id: rows[0].id, email: rows[0].email, nama: rows[0].nama },
       },
     });
+  }),
+);
+
+// POST /api/auth/google
+// Body: { idToken }
+//
+// Masuk dengan akun Google. idToken diperiksa dulu oleh lib/google.js; baru
+// setelah Google menyatakan tokennya sah, isinya dipercaya.
+//
+// Akun dicari lewat email. Kalau belum ada, dibuatkan — termasuk katalog mata
+// kuliah bawaan, sama seperti pendaftaran biasa. Akun lama yang dibuat dengan
+// email+sandi tetap memakai akun yang sama: kata sandinya tidak dihapus, hanya
+// tidak dipakai di jalur ini.
+//
+// Akun baru dari Google tidak punya kata sandi. Kolomnya diisi penanda yang
+// tidak mungkin cocok dengan hash scrypt mana pun, jadi login biasa untuk akun
+// ini selalu ditolak — bukan celah "kata sandi kosong diterima".
+const SANDI_TANPA_KATA_SANDI = 'google$tanpa-kata-sandi';
+
+router.post(
+  '/google',
+  asyncRoute(async (req, res) => {
+    const idToken = requireString(req.body?.idToken, 'idToken', { min: 20, max: 4096 });
+    const identitas = await periksaIdTokenGoogle(idToken);
+
+    const db = await pool.connect();
+    let user;
+    try {
+      await db.query('BEGIN');
+
+      ({ rows: [user] } = await db.query(
+        'SELECT id, email, nama FROM users WHERE lower(btrim(email)) = $1',
+        [identitas.email],
+      ));
+
+      if (!user) {
+        ({ rows: [user] } = await db.query(
+          `INSERT INTO users (email, nama, password_hash)
+           VALUES ($1, $2, $3)
+           RETURNING id, email, nama`,
+          [identitas.email, identitas.nama, SANDI_TANPA_KATA_SANDI],
+        ));
+        await sisipkanMataKuliahDefault(db, user.id);
+      }
+
+      await db.query('COMMIT');
+    } catch (err) {
+      await db.query('ROLLBACK');
+      // 23505 = unique_violation: permintaan lain mendaftarkan email yang sama
+      // lebih dulu. Yang kalah cukup membaca baris pemenangnya.
+      if (err.code !== '23505') throw err;
+      ({ rows: [user] } = await db.query(
+        'SELECT id, email, nama FROM users WHERE lower(btrim(email)) = $1',
+        [identitas.email],
+      ));
+      if (!user) throw err;
+    } finally {
+      db.release();
+    }
+
+    const token = await buatSesi(user.id);
+    res.json({ data: { token, user } });
   }),
 );
 

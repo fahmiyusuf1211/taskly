@@ -4,6 +4,7 @@ import '../core/config.dart';
 import '../models/pengguna_model.dart';
 import '../services/api_exception.dart';
 import '../services/api_service.dart';
+import '../services/google_auth.dart';
 import '../services/sesi_store.dart';
 
 /// Keadaan masuk/keluar aplikasi.
@@ -74,6 +75,42 @@ class AuthController extends GetxController {
   Future<bool> masuk({required String email, required String password}) =>
       _jalankan(() => _api.masuk(email: email, password: password));
 
+  /// Masuk memakai akun Google.
+  ///
+  /// Bedanya dengan [masuk] hanya di asal kredensialnya: Google yang memilihkan
+  /// akunnya, server tetap yang menerbitkan token sesi. Hasilnya digabung ke
+  /// jalur yang sama lewat [_jalankan], jadi sesi tersimpan dan pesan gagal
+  /// berperilaku persis seperti login biasa.
+  ///
+  /// Mengembalikan false tanpa pesan kalau pengguna menutup dialog pemilih
+  /// akun — itu bukan kesalahan.
+  Future<bool> masukGoogle() async {
+    if (!ApiConfig.googleAktif) {
+      pesanGagal.value = 'Login Google belum disiapkan di build ini.';
+      return false;
+    }
+
+    sedangProses.value = true;
+    pesanGagal.value = null;
+    try {
+      final idToken = await GoogleAuth.ambilIdToken();
+      if (idToken == null) return false;
+      return await _jalankan(() => _api.masukGoogle(idToken));
+    } on GoogleAuthException catch (e) {
+      pesanGagal.value = e.message;
+      return false;
+    } finally {
+      sedangProses.value = false;
+    }
+  }
+
+  /// Sama seperti [masukGoogle], tapi tokennya sudah dipegang pemanggil.
+  ///
+  /// Dipakai di web: di sana tombol Google digambar Google sendiri, jadi
+  /// tokennya datang lewat aliran peristiwa dan tidak bisa di-await.
+  Future<bool> masukGoogleDenganToken(String idToken) =>
+      _jalankan(() => _api.masukGoogle(idToken));
+
   Future<bool> daftar({
     required String email,
     required String nama,
@@ -112,6 +149,9 @@ class AuthController extends GetxController {
       // diabaikan dengan sengaja
     } finally {
       await SesiStore.hapus();
+      // Akun Google juga dilepas, supaya login berikutnya menampilkan pemilih
+      // akun lagi, bukan langsung memakai akun yang tadi.
+      await GoogleAuth.keluar();
       pengguna.value = null;
       sedangProses.value = false;
     }
