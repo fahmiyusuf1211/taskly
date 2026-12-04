@@ -191,4 +191,27 @@ router.get(
   }),
 );
 
+// PUT /api/auth/me — mengubah profil sendiri.
+// Body: { nama }
+//
+// Hanya `nama` yang bisa diubah di sini. Email sengaja tidak: ia dipakai
+// sebagai identitas masuk, jadi mengubahnya butuh verifikasi pemilik alamat
+// yang belum ada. Mengizinkannya sekarang berarti siapa pun yang memegang
+// token bisa memindahkan akun ke alamat lain.
+router.put(
+  '/me',
+  requireAuth,
+  asyncRoute(async (req, res) => {
+    const body = req.body ?? {};
+    const nama = requireString(body.nama, 'nama', { max: 100 });
+
+    const { rows } = await query(
+      'UPDATE users SET nama = $1 WHERE id = $2 RETURNING id, email, nama',
+      [nama, req.user.id],
+    );
+
+    res.json({ data: { user: rows[0] } });
+  }),
+);
+
 export default router;

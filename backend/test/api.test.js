@@ -108,6 +108,61 @@ describe('auth', () => {
     const { status } = await api('GET', '/api/auth/me');
     assert.equal(status, 401);
   });
+
+  it('PUT me mengubah nama dan nama baru terbaca lagi', async () => {
+    const baru = 'Nama Diubah Uji';
+
+    const ubah = await api('PUT', '/api/auth/me', {
+      token: a.token,
+      body: { nama: baru },
+    });
+    assert.equal(ubah.status, 200);
+    assert.equal(ubah.body.data.user.nama, baru);
+    // Email tidak boleh berubah: bukan bagian data profil.
+    assert.equal(ubah.body.data.user.email, a.user.email);
+
+    const lagi = await api('GET', '/api/auth/me', { token: a.token });
+    assert.equal(lagi.body.data.user.nama, baru);
+  });
+
+  it('PUT me menolak nama kosong', async () => {
+    const { status } = await api('PUT', '/api/auth/me', {
+      token: a.token,
+      body: { nama: '   ' },
+    });
+    assert.equal(status, 400);
+  });
+
+  it('PUT me tanpa token ditolak 401', async () => {
+    const { status } = await api('PUT', '/api/auth/me', {
+      body: { nama: 'Tanpa Token' },
+    });
+    assert.equal(status, 401);
+  });
+
+  it('PUT me tidak bisa mengubah pengguna lain', async () => {
+    // Endpoint ini tidak menerima id sama sekali — id selalu dari token.
+    // Dikirim id milik A, nama harus tetap berubah untuk pemilik token (b).
+    const sebelum = await api('GET', '/api/auth/me', { token: b.token });
+
+    const ubah = await api('PUT', '/api/auth/me', {
+      token: b.token,
+      body: { nama: 'Punya B', id: a.user.id },
+    });
+    assert.equal(ubah.status, 200);
+    assert.equal(ubah.body.data.user.id, b.user.id);
+
+    // A tidak boleh ikut berubah.
+    const aLagi = await api('GET', '/api/auth/me', { token: a.token });
+    assert.notEqual(aLagi.body.data.user.nama, 'Punya B');
+    assert.equal(aLagi.body.data.user.id, a.user.id);
+
+    // kembalikan nama B seperti semula supaya tes lain tidak terganggu
+    await api('PUT', '/api/auth/me', {
+      token: b.token,
+      body: { nama: sebelum.body.data.user.nama },
+    });
+  });
 });
 
 describe('isolasi antar pengguna', () => {
