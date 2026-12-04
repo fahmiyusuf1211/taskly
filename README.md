@@ -16,7 +16,7 @@ Dibuat untuk memenuhi **Ujian Akhir Semester (UAS) Praktikum Mobile Programming 
 | | |
 | --- | --- |
 | **Versi web** | <https://taskly.mugtea.my.id> — buka di browser, tidak perlu install |
-| **Unduh APK** | [Halaman Releases](https://github.com/mug31/taskly/releases/latest) — pilih `app-arm64-v8a-release.apk` untuk HP Android modern |
+| **Unduh APK** | [Halaman Releases](https://github.com/mug31/taskly/releases/latest) — pilih `taskly_v1.0.0_arm64-v8a.apk` untuk HP Android modern |
 
 Keduanya tersambung ke backend yang sama, jadi akun yang dibuat di web bisa dipakai di APK.
 
@@ -37,8 +37,8 @@ APK-nya tidak disimpan di dalam repo, tapi di tab **Releases**:
 1. Buka **[halaman Releases](https://github.com/mug31/taskly/releases/latest)**
    (atau klik tab **Releases** di sidebar kanan halaman repo ini).
 2. Pada rilis terbaru, buka bagian **Assets**.
-3. Unduh **`app-arm64-v8a-release.apk`** — itu yang dipakai hampir semua HP Android
-   sekarang. Kalau HP-nya sudah tua (32-bit), pakai `app-armeabi-v7a-release.apk`.
+3. Unduh **`taskly_v1.0.0_arm64-v8a.apk`** — itu yang dipakai hampir semua HP Android
+   sekarang. Kalau HP-nya sudah tua (32-bit), pakai `taskly_v1.0.0_armeabi-v7a.apk`.
 4. Buka berkas yang sudah diunduh, lalu izinkan **"Install unknown apps"** saat diminta.
 
 Tidak perlu akun GitHub untuk mengunduh — tombolnya langsung bisa diklik.
@@ -264,13 +264,18 @@ lib/
 flutter build apk --release --split-per-abi
 ```
 
-Hasilnya di `build/app/outputs/flutter-apk/`:
+Hasilnya di `build/app/outputs/flutter-apk/`. Flutter selalu memberi nama
+berawalan `app-`, jadi sebelum diunggah ke Releases berkasnya diganti nama
+supaya yang diunduh orang langsung terbaca sebagai aplikasi Taskly:
 
-| Berkas | Untuk perangkat |
-| --- | --- |
-| `app-arm64-v8a-release.apk` | HP Android 64-bit modern (mayoritas) — **pakai ini** |
-| `app-armeabi-v7a-release.apk` | HP lama 32-bit |
-| `app-x86_64-release.apk` | Emulator / tablet Intel |
+| Berkas dari Flutter | Nama di Releases | Untuk perangkat |
+| --- | --- | --- |
+| `app-arm64-v8a-release.apk` | `taskly_v1.0.0_arm64-v8a.apk` | HP Android 64-bit modern (mayoritas) — **pakai ini** |
+| `app-armeabi-v7a-release.apk` | `taskly_v1.0.0_armeabi-v7a.apk` | HP lama 32-bit |
+| `app-x86_64-release.apk` | `taskly_v1.0.0_x86_64.apk` | Emulator / tablet Intel |
+
+Ganti nama itu hanya menyentuh nama berkas, bukan isinya — APK-nya tetap
+sama dan tetap bisa dipasang.
 
 Untuk memasang di HP: buka berkas APK-nya, lalu izinkan **"Install unknown apps"**
 saat diminta. APK ini ditandatangani dengan debug key, jadi cukup untuk dibagikan
