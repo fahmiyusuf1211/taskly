@@ -16,7 +16,7 @@ Dibuat untuk memenuhi **Ujian Akhir Semester (UAS) Praktikum Mobile Programming 
 | | |
 | --- | --- |
 | **Versi web** | <https://taskly.mugtea.my.id> — buka di browser, tidak perlu install |
-| **Unduh APK** | [Halaman Releases](../../releases/latest) — pilih `app-arm64-v8a-release.apk` untuk HP Android modern |
+| **Unduh APK** | [Halaman Releases](https://github.com/mug31/taskly/releases/latest) — pilih `app-arm64-v8a-release.apk` untuk HP Android modern |
 
 Keduanya tersambung ke backend yang sama, jadi akun yang dibuat di web bisa dipakai di APK.
 
