@@ -5,6 +5,9 @@ import '../controllers/auth_controller.dart';
 import '../controllers/tugas_controller.dart';
 import '../core/app_colors.dart';
 import '../core/app_routes.dart';
+import '../core/config.dart';
+import '../services/google_auth.dart';
+import '../services/google_web.dart';
 import '../widgets/neo_card.dart';
 
 /// Layar masuk dan daftar.
@@ -33,6 +36,18 @@ class _MasukScreenState extends State<MasukScreen> {
   /// false = mode masuk, true = mode daftar.
   bool _modeDaftar = false;
   bool _sandiTerlihat = false;
+
+  /// Di web, tombolnya digambar Google Identity Services sendiri dan idToken
+  /// dikirim balik lewat callback (lihat `services/google_web.dart`). Di
+  /// Android null, dan layar memakai tombol biasa + [GoogleAuth.ambilIdToken].
+  Widget? _tombolGoogleWeb;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!ApiConfig.googleAktif) return;
+    _tombolGoogleWeb = tombolGoogleBawaan(saatIdToken: _masukDenganIdToken);
+  }
 
   @override
   void dispose() {
@@ -98,6 +113,10 @@ class _MasukScreenState extends State<MasukScreen> {
                     _isian(),
                     const SizedBox(height: 22),
                     _tombolUtama(),
+                    if (ApiConfig.googleAktif) ...[
+                      const SizedBox(height: 12),
+                      _tombolGoogle(),
+                    ],
                     const SizedBox(height: 14),
                     _pemisah(),
                     const SizedBox(height: 14),
@@ -303,6 +322,55 @@ class _MasukScreenState extends State<MasukScreen> {
           ),
         );
       });
+
+  /// Tombol masuk lewat Google.
+  ///
+  /// Di web, tombolnya digambar Google Identity Services sendiri — bentuk dan
+  /// teksnya diatur Google, tidak bisa ditiru dengan widget biasa, dan wajib
+  /// begitu karena `authenticate()` tidak ada di browser.
+  ///
+  /// Di Android/iOS tetap tombol biasa yang membuka pemilih akun.
+  Widget _tombolGoogle() {
+    // Di web tombolnya digambar Google sendiri; tidak ada observable yang perlu
+    // dipantau, dan membungkusnya dengan Obx justru membuat GetX melempar
+    // "improper use of a GetX" lalu menggantinya dengan kotak error.
+    final web = _tombolGoogleWeb;
+    if (web != null) return web;
+
+    return Obx(() {
+      final sibuk = _auth.sedangProses.value;
+
+      return SizedBox(
+        height: 52,
+        child: OutlinedButton.icon(
+          style: OutlinedButton.styleFrom(
+            backgroundColor: Colors.white,
+            foregroundColor: AppColors.ink,
+            side: const BorderSide(color: AppColors.ink, width: 2),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          ),
+          onPressed: sibuk ? null : _masukGoogle,
+          icon: const Icon(Icons.g_mobiledata_rounded, size: 30),
+          label: const Text(
+            'Masuk dengan Google',
+            style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14),
+          ),
+        ),
+      );
+    });
+  }
+
+  Future<void> _masukGoogle() async {
+    FocusScope.of(context).unfocus();
+    _masukKeAplikasi(await _auth.masukGoogle());
+  }
+
+  /// Dipakai hanya di web: token datang dari tombol Google, bukan dari
+  /// [GoogleAuth.ambilIdToken].
+  Future<void> _masukDenganIdToken(String idToken) async {
+    FocusScope.of(context).unfocus();
+    _masukKeAplikasi(await _auth.masukGoogleDenganToken(idToken));
+  }
 
   Widget _pemisah() => Row(
         children: [

@@ -1,4 +1,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Aplikasi ini memanggil REST API Taskly, jadi izin ini wajib ada di
+         build release juga. Di build debug izin yang sama datang dari
+         src/debug/AndroidManifest.xml (dipakai Flutter untuk hot reload),
+         sehingga tanpa baris ini rilis akan diam-diam gagal terhubung. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
         android:label="taskly"
         android:name="${applicationName}"

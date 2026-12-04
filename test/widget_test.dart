@@ -345,7 +345,10 @@ void main() {
       expect(tombol.onPressed, isNull);
 
       // Tombol akun demo juga ikut mati, supaya tidak ada dua permintaan jalan.
-      final demo = tester.widget<OutlinedButton>(find.byType(OutlinedButton));
+      // Dicari lewat tulisannya: sekarang ada dua OutlinedButton (Google + demo).
+      final demo = tester.widget<OutlinedButton>(
+        find.widgetWithText(OutlinedButton, 'Masuk sebagai akun demo'),
+      );
       expect(demo.onPressed, isNull);
     });
 

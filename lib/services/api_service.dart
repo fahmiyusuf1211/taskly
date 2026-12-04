@@ -73,6 +73,15 @@ class ApiService {
     return _bacaSesi(json);
   }
 
+  /// POST /api/auth/google — masuk memakai idToken dari Google.
+  ///
+  /// Server yang memeriksa tokennya dan menerbitkan sesi; aplikasi tidak
+  /// menyimpan apa pun dari Google selain token sesi Taskly.
+  Future<({String token, PenggunaModel pengguna})> masukGoogle(String idToken) async {
+    final json = await _send('POST', '/api/auth/google', body: {'idToken': idToken});
+    return _bacaSesi(json);
+  }
+
   /// POST /api/auth/logout — mencabut token di server.
   Future<void> keluar() async {
     await _send('POST', '/api/auth/logout');
