@@ -30,6 +30,20 @@ password : demo-taskly
 Atau pakai tombol **Masuk sebagai akun demo**. Tersedia juga **login Google** di
 Android maupun web — data tiap akun terpisah.
 
+### 📥 Cara mengunduh APK
+
+APK-nya tidak disimpan di dalam repo, tapi di tab **Releases**:
+
+1. Buka **[halaman Releases](https://github.com/mug31/taskly/releases/latest)**
+   (atau klik tab **Releases** di sidebar kanan halaman repo ini).
+2. Pada rilis terbaru, buka bagian **Assets**.
+3. Unduh **`app-arm64-v8a-release.apk`** — itu yang dipakai hampir semua HP Android
+   sekarang. Kalau HP-nya sudah tua (32-bit), pakai `app-armeabi-v7a-release.apk`.
+4. Buka berkas yang sudah diunduh, lalu izinkan **"Install unknown apps"** saat diminta.
+
+Tidak perlu akun GitHub untuk mengunduh — tombolnya langsung bisa diklik.
+
+
 
 ---
 
