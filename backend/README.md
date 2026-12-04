@@ -58,6 +58,7 @@ Tanpa itu dijawab `401`. Token didapat dari `/api/auth/login`.
 |---|---|---|
 | POST | `/api/auth/register` | `{ email, nama, password }` — sekaligus menyalin katalog mata kuliah bawaan |
 | POST | `/api/auth/login` | `{ email, password }` — balikan `{ token, user }` |
+| POST | `/api/auth/google` | `{ idToken }` — masuk dengan akun Google (lihat di bawah) |
 | POST | `/api/auth/logout` | mencabut token yang sedang dipakai (butuh sesi) |
 | GET | `/api/auth/me` | pemilik token (butuh sesi) |
 
@@ -70,6 +71,33 @@ Kecerdasan Buatan 4) dalam satu transaksi bersama pembuatan akun.
 Kata sandi di-hash dengan `scrypt` dari Node sendiri — tidak ada dependency
 tambahan. Sesi disimpan di tabel `sessions` (token opaque, bukan JWT) supaya
 bisa dicabut saat logout dan gampang diperiksa: `SELECT * FROM sessions`.
+
+#### Masuk dengan Google
+
+Aplikasi mengirim idToken yang diterima dari Google, server yang memutuskan.
+idToken diperiksa ke `oauth2.googleapis.com/tokeninfo` — tanda tangannya
+diverifikasi Google di sana, jadi server ini tidak perlu membawa kunci publik
+atau paket JWT. Yang diperiksa sendiri: `aud` harus sama dengan
+`GOOGLE_CLIENT_ID`, `iss` harus Google, dan `email_verified` harus true.
+
+Butuh satu variabel di `.env`:
+
+```
+GOOGLE_CLIENT_ID=<client id tipe Web application>.apps.googleusercontent.com
+```
+
+Nilainya **sama** dengan `GOOGLE_CLIENT_ID` yang dipakai aplikasi
+(`--dart-define`). Client ID tipe Android (yang berisi package name + SHA-1)
+tidak bisa dipakai: Android memakainya untuk mengenali aplikasi, sedangkan
+yang menentukan `aud` idToken adalah client tipe Web application.
+
+Akun dicari lewat email. Kalau belum ada, dibuatkan sekalian dengan katalog
+mata kuliah bawaan. Akun Google tidak punya kata sandi — kolomnya diisi
+penanda `google$tanpa-kata-sandi` yang tidak mungkin cocok dengan hash scrypt,
+jadi login email+sandi untuk akun itu selalu ditolak. Akun lama yang dibuat
+dengan email+sandi tetap memakai akun yang sama saat masuk lewat Google; kata
+sandinya tidak dihapus.
+
 
 ### Mata kuliah
 
@@ -300,13 +328,45 @@ tersalin saat mendaftar.
 ### Build web
 
 Build Flutter web **di laptop**, bukan di server — VM hanya punya 442 MB RAM
-dan compiler Dart butuh jauh lebih besar dari itu.
+dan compiler Dart butuh jauh lebih besar dari itu. Satu perintah:
 
 ```bash
-flutter build web --release
-tar -C build/web -czf - . | ssh taskly \
-  'sudo rm -rf /var/www/taskly/* && sudo tar -C /var/www/taskly -xzf - && sudo chown -R www-data:www-data /var/www/taskly'
+./backend/deploy/deploy-web.sh
 ```
+
+Skrip itu menjalankan `flutter build web --web-content-hash` dengan
+`--dart-define=API_BASE_URL=https://taskly.mugtea.my.id`, lalu mengirim
+hasilnya ke `/var/www/taskly`.
+
+Alamat API harus **domain**, bukan IP: halaman yang dibuka lewat domain tapi
+memanggil API lewat IP ditolak browser sebagai campur-origin.
+
+### Nama domain (wajib untuk login Google di browser)
+
+Aplikasi Android memakai `https://16.78.104.237` — alamat itu sudah tertanam
+di APK yang beredar. Itu tidak bisa dipakai Flutter web karena Google menolak
+Authorized JavaScript origin berupa alamat IP ("must end with a public
+top-level domain"). Karena itu ada alamat kedua, `https://taskly.mugtea.my.id`,
+yang melayani isi yang sama.
+
+Sekali saja, berurutan:
+
+```bash
+# 1. Di Cloudflare: Type A, Name taskly, Content 16.78.104.237,
+#    Proxy = DNS only (awan kelabu). Certbot memvalidasi lewat port 80
+#    langsung; Cloudflare yang mem-proxy akan menjawab challenge itu sendiri.
+# 2. Setelah DNS menyebar, dari laptop:
+./backend/deploy/setup-domain.sh
+# 3. Di Google Cloud Console, client PEPMD web: tambah
+#    https://taskly.mugtea.my.id ke Authorized JavaScript origins.
+# 4. Unggah aplikasinya:
+./backend/deploy/deploy-web.sh
+```
+
+`setup-domain.sh` meminta sertifikat lewat webroot (nginx tidak perlu
+dihentikan), memasang blok nginx untuk domain, lalu memverifikasi. Sertifikat
+domain berlaku 90 hari dan ikut timer `certbot-renew`; sertifikat alamat IP
+tetap terpisah dengan profil shortlived 6 hari.
 
 ## Berkas deployment
 
@@ -315,6 +375,10 @@ tar -C build/web -czf - . | ssh taskly \
 | `deploy/postgres-99-taskly.conf` | `/etc/postgresql/17/main/conf.d/99-taskly.conf` |
 | `deploy/taskly-api.service` | `/etc/systemd/system/taskly-api.service` |
 | `deploy/nginx-taskly.conf` | `/etc/nginx/sites-available/taskly` |
+| `deploy/nginx-taskly-app.conf` | `/etc/nginx/snippets/taskly-app.conf` |
+| `deploy/nginx-taskly-domain.conf` | `/etc/nginx/sites-available/taskly-domain` |
 | `deploy/certbot-renew.service` | `/etc/systemd/system/certbot-renew.service` |
 | `deploy/certbot-renew.timer` | `/etc/systemd/system/certbot-renew.timer` |
 | `deploy/deploy.sh` | dijalankan dari laptop |
+| `deploy/setup-domain.sh` | dijalankan dari laptop, sekali |
+| `deploy/deploy-web.sh` | dijalankan dari laptop, tiap rilis web |
