@@ -19,8 +19,8 @@ class DetailTaskScreen extends StatefulWidget {
 
   final TaskModel task;
   final List<MataKuliahModel> mataKuliahList;
-  final ValueChanged<TaskModel> onUpdateTask;
-  final ValueChanged<String> onDeleteTask;
+  final Future<void> Function(TaskModel) onUpdateTask;
+  final Future<void> Function(String) onDeleteTask;
 
   @override
   State<DetailTaskScreen> createState() => _DetailTaskScreenState();
@@ -35,20 +35,38 @@ class _DetailTaskScreenState extends State<DetailTaskScreen> {
     _task = widget.task;
   }
 
-  void _toggleStatus() {
-    final newStatus = _task.status == TaskStatus.completed
-        ? TaskStatus.todo
-        : TaskStatus.completed;
-    final updated = _task.copyWith(status: newStatus);
-    setState(() => _task = updated);
-    widget.onUpdateTask(updated);
+  /// Ubah status ke salah satu dari tiga keadaan.
+  ///
+  /// Status yang sama dengan sekarang tidak melakukan apa-apa: tombolnya
+  /// memang tampil sebagai keadaan aktif, bukan tombol aksi.
+  Future<void> _setStatus(TaskStatus newStatus) async {
+    if (newStatus == _task.status) return;
 
+    final statusLama = _task.status;
+    final updated = _task.copyWith(status: newStatus);
+
+    // Optimistic: tampilan berubah dulu supaya terasa responsif.
+    setState(() => _task = updated);
+
+    try {
+      await widget.onUpdateTask(updated);
+    } catch (_) {
+      // Server menolak. Kembalikan status semula; pesan error sudah
+      // ditampilkan TugasController, jadi di sini cukup revert dan jangan
+      // mengaku berhasil.
+      if (mounted) setState(() => _task = _task.copyWith(status: statusLama));
+      return;
+    }
+
+    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          newStatus == TaskStatus.completed
-              ? 'Tugas ditandai selesai! 🎉'
-              : 'Status tugas diubah menjadi belum selesai.',
+          switch (newStatus) {
+            TaskStatus.completed => 'Tugas ditandai selesai! 🎉',
+            TaskStatus.inProgress => 'Status diubah: sedang dikerjakan.',
+            TaskStatus.todo => 'Status diubah: belum selesai.',
+          },
           style: const TextStyle(fontWeight: FontWeight.bold),
         ),
         backgroundColor: AppColors.ink,
@@ -69,11 +87,23 @@ class _DetailTaskScreenState extends State<DetailTaskScreen> {
     final result = rawResult;
 
     if (result.isDeleted) {
-      widget.onDeleteTask(_task.id);
+      // Tunggu server dulu. Kalau gagal, halaman jangan ditutup — biar
+      // pengguna tahu tugasnya sebenarnya belum terhapus.
+      try {
+        await widget.onDeleteTask(_task.id);
+      } catch (_) {
+        return;
+      }
+      if (!mounted) return;
       Get.back();
     } else {
+      try {
+        await widget.onUpdateTask(result.task);
+      } catch (_) {
+        return;
+      }
+      if (!mounted) return;
       setState(() => _task = result.task);
-      widget.onUpdateTask(result.task);
     }
   }
 
@@ -104,9 +134,17 @@ class _DetailTaskScreenState extends State<DetailTaskScreen> {
                 side: const BorderSide(color: AppColors.ink, width: 1.5),
               ),
             ),
-            onPressed: () {
-              widget.onDeleteTask(_task.id);
-              Navigator.pop(ctx);
+            onPressed: () async {
+              try {
+                await widget.onDeleteTask(_task.id);
+              } catch (_) {
+                // Gagal terhapus: tutup dialog saja, halaman detail tetap
+                // terbuka. Pesan error sudah ditampilkan TugasController.
+                if (ctx.mounted) Navigator.pop(ctx);
+                return;
+              }
+              if (ctx.mounted) Navigator.pop(ctx);
+              if (!mounted) return;
               Navigator.pop(context);
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
@@ -236,45 +274,20 @@ class _DetailTaskScreenState extends State<DetailTaskScreen> {
                   ),
                 ),
                 const SizedBox(height: 12),
+                // Pemilih status: tiga keadaan yang sama dengan chip filter
+                // di daftar tugas (Belum / Proses / Selesai), supaya tugas
+                // tidak hanya bisa bolak-balik selesai-belum di layar ini.
                 Row(
                   children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                      decoration: BoxDecoration(
-                        color: isDone ? AppColors.mint : AppColors.surfaceBlue,
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: AppColors.ink, width: 1.4),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            isDone ? Icons.check_circle : Icons.pending_outlined,
-                            size: 16,
-                            color: AppColors.ink,
+                    for (final s in TaskStatus.values)
+                      Expanded(
+                        child: Padding(
+                          padding: EdgeInsets.only(
+                            right: s == TaskStatus.values.last ? 0 : 8,
                           ),
-                          const SizedBox(width: 6),
-                          Text(
-                            isDone ? 'Selesai' : 'Belum Selesai',
-                            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12),
-                          ),
-                        ],
+                          child: _statusButton(s, isActive: _task.status == s),
+                        ),
                       ),
-                    ),
-                    const Spacer(),
-                    OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: AppColors.ink,
-                        side: const BorderSide(color: AppColors.ink, width: 1.5),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                      ),
-                      onPressed: _toggleStatus,
-                      icon: Icon(isDone ? Icons.undo : Icons.check, size: 18),
-                      label: Text(
-                        isDone ? 'Tandai Belum' : 'Tandai Selesai',
-                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12),
-                      ),
-                    ),
                   ],
                 ),
               ],
@@ -343,6 +356,32 @@ class _DetailTaskScreenState extends State<DetailTaskScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  /// Satu tombol keadaan status. Yang aktif berwarna, yang lain putih —
+  /// menekan yang aktif tidak mengirim apa pun (lihat [_setStatus]).
+  Widget _statusButton(TaskStatus status, {required bool isActive}) {
+    final (label, icon, activeColor) = switch (status) {
+      TaskStatus.todo => ('Belum', Icons.pending_outlined, AppColors.surfaceBlue),
+      TaskStatus.inProgress => ('Proses', Icons.play_circle_outline, AppColors.yellow),
+      TaskStatus.completed => ('Selesai', Icons.check_circle, AppColors.mint),
+    };
+
+    return OutlinedButton.icon(
+      style: OutlinedButton.styleFrom(
+        backgroundColor: isActive ? activeColor : Colors.white,
+        foregroundColor: AppColors.ink,
+        side: const BorderSide(color: AppColors.ink, width: 1.5),
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      ),
+      onPressed: () => _setStatus(status),
+      icon: Icon(icon, size: 16),
+      label: Text(
+        label,
+        style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12),
       ),
     );
   }

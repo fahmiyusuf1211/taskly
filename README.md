@@ -1,4 +1,4 @@
-# Taskly (`task-tugas-akhir`)
+# Taskly
 
 Aplikasi mobile Flutter untuk memantau dan memprioritaskan tugas perkuliahan
 berdasarkan bobot mata kuliah (SKS), tingkat pemahaman materi, dan sisa waktu menuju deadline.
@@ -8,6 +8,42 @@ berdasarkan bobot mata kuliah (SKS), tingkat pemahaman materi, dan sisa waktu me
 > belum tentu yang paling penting.
 
 Dibuat untuk memenuhi **Ujian Akhir Semester (UAS) Praktikum Mobile Programming (Kelompok 4)**.
+
+---
+
+## 🔗 Coba Langsung
+
+| | |
+| --- | --- |
+| **Versi web** | <https://taskly.mugtea.my.id> — buka di browser, tidak perlu install |
+| **Unduh APK** | [Halaman Releases](https://github.com/mug31/taskly/releases/latest) — pilih `taskly_v1.0.0_arm64-v8a.apk` untuk HP Android modern |
+
+Keduanya tersambung ke backend yang sama, jadi akun yang dibuat di web bisa dipakai di APK.
+
+**Akun demo** (sudah berisi contoh mata kuliah dan tugas):
+
+```
+email    : demo@taskly.test
+password : demo-taskly
+```
+
+Atau pakai tombol **Masuk sebagai akun demo**. Tersedia juga **login Google** di
+Android maupun web — data tiap akun terpisah.
+
+### 📥 Cara mengunduh APK
+
+APK-nya tidak disimpan di dalam repo, tapi di tab **Releases**:
+
+1. Buka **[halaman Releases](https://github.com/mug31/taskly/releases/latest)**
+   (atau klik tab **Releases** di sidebar kanan halaman repo ini).
+2. Pada rilis terbaru, buka bagian **Assets**.
+3. Unduh **`taskly_v1.0.0_arm64-v8a.apk`** — itu yang dipakai hampir semua HP Android
+   sekarang. Kalau HP-nya sudah tua (32-bit), pakai `taskly_v1.0.0_armeabi-v7a.apk`.
+4. Buka berkas yang sudah diunduh, lalu izinkan **"Install unknown apps"** saat diminta.
+
+Tidak perlu akun GitHub untuk mengunduh — tombolnya langsung bisa diklik.
+
+
 
 ---
 
@@ -80,6 +116,41 @@ Setiap tugas menampilkan lencana urgensi dinamis berbasis ambang batas:
 
 ---
 
+## 📱 Tangkapan Layar Aplikasi
+
+Bukan sekadar rancangan: potret aplikasi yang benar-benar berjalan (dibangun dari
+`main.dart` versi terbaru, dijalankan di emulator Android, terhubung ke backend
+produksi).
+
+### Versi web
+
+<img src="docs/screenshots/web_login.jpg" width="620" alt="Layar masuk versi web">
+
+Halaman masuk di <https://taskly.mugtea.my.id> — kode Flutter yang sama, dirender ke
+browser. Tombol **Lanjutkan dengan Google** memakai Google Identity Services resmi.
+
+### Versi Android
+
+<table>
+<tr>
+<td align="center" width="25%"><img src="docs/screenshots/0_login.jpg" width="200" alt="Layar masuk"><br><b>Masuk / Daftar</b><br><sub>Email atau nama pengguna, sesi tersimpan</sub></td>
+<td align="center" width="25%"><img src="docs/screenshots/1_home.jpg" width="200" alt="Beranda"><br><b>Beranda</b><br><sub>Progres penyelesaian &amp; tugas mendesak</sub></td>
+<td align="center" width="25%"><img src="docs/screenshots/2_tasks.jpg" width="200" alt="Daftar tugas"><br><b>Daftar Tugas</b><br><sub>Terurut skor + chip filter status</sub></td>
+<td align="center" width="25%"><img src="docs/screenshots/3_detail.jpg" width="200" alt="Detail tugas"><br><b>Detail Tugas</b><br><sub>Countdown, breakdown skor, status</sub></td>
+</tr>
+<tr>
+<td align="center" width="25%"><img src="docs/screenshots/4_form.jpg" width="200" alt="Form tambah tugas"><br><b>Tambah / Ubah Tugas</b><br><sub>Matkul, deadline, skala pemahaman 1–5</sub></td>
+<td align="center" width="25%"><img src="docs/screenshots/5_schedule.jpg" width="200" alt="Jadwal"><br><b>Jadwal &amp; Mata Kuliah</b><br><sub>Preview agenda + kelola bobot SKS</sub></td>
+<td align="center" width="25%"><img src="docs/screenshots/6_stats.jpg" width="200" alt="Statistik"><br><b>Statistik</b><br><sub>Rasio penyelesaian tugas</sub></td>
+<td align="center" width="25%"><img src="docs/screenshots/7_profile.jpg" width="200" alt="Profil"><br><b>Profil</b><br><sub>Identitas akun &amp; keluar</sub></td>
+</tr>
+</table>
+
+> Tangkapan layar memakai akun demo (`demo@taskly.test`). Semua gambar diambil
+> dari aplikasi berjalan, bukan mockup.
+
+---
+
 ## 🎨 Rancangan Antarmuka (Wireframe & Desain Neo-Brutalism)
 
 Aplikasi mengadopsi estetika antarmuka **Neo-Brutalism** (`NeoCard`, border tebal kontras `2px`, solid offset shadow `Offset(3,3)`, dan palet warna energetik) yang mengadaptasi rancangan wireframe 4 halaman utama:
@@ -120,7 +191,7 @@ Formulir ganda untuk membuat tugas baru maupun memperbarui tugas yang sudah ada.
 Dibuka saat kartu tugas diketuk.
 - Angka besar *countdown* sisa hari menuju deadline.
 - Rincian tabel: mata kuliah, bobot SKS, pemahaman materi, skor prioritas, deskripsi lengkap, dan status.
-- Aksi ganti status pengerjaan cepat dan tombol edit/hapus.
+- Aksi ganti status pengerjaan cepat (**Belum / Proses / Selesai** — sama dengan chip filter di daftar tugas) dan tombol edit/hapus.
 
 </td>
 </tr>
@@ -184,3 +255,43 @@ lib/
    ```bash
    flutter run
    ```
+
+---
+
+## 📦 Membangun APK Sendiri
+
+```bash
+flutter build apk --release --split-per-abi
+```
+
+Hasilnya di `build/app/outputs/flutter-apk/`. Flutter selalu memberi nama
+berawalan `app-`, jadi sebelum diunggah ke Releases berkasnya diganti nama
+supaya yang diunduh orang langsung terbaca sebagai aplikasi Taskly:
+
+| Berkas dari Flutter | Nama di Releases | Untuk perangkat |
+| --- | --- | --- |
+| `app-arm64-v8a-release.apk` | `taskly_v1.0.0_arm64-v8a.apk` | HP Android 64-bit modern (mayoritas) — **pakai ini** |
+| `app-armeabi-v7a-release.apk` | `taskly_v1.0.0_armeabi-v7a.apk` | HP lama 32-bit |
+| `app-x86_64-release.apk` | `taskly_v1.0.0_x86_64.apk` | Emulator / tablet Intel |
+
+Ganti nama itu hanya menyentuh nama berkas, bukan isinya — APK-nya tetap
+sama dan tetap bisa dipasang.
+
+Untuk memasang di HP: buka berkas APK-nya, lalu izinkan **"Install unknown apps"**
+saat diminta. APK ini ditandatangani dengan debug key, jadi cukup untuk dibagikan
+dan dipasang manual — tapi tidak bisa diunggah ke Play Store.
+
+---
+
+## 🌐 Menjalankan Versi Web
+
+```bash
+flutter build web --release
+```
+
+Hasilnya di `build/web/`. Backend, nginx, dan sertifikat TLS diatur oleh skrip di
+[`backend/deploy/`](backend/deploy/) — lihat [`backend/README.md`](backend/README.md)
+untuk urutan pemasangannya.
+
+> Login Google di web memerlukan domain sungguhan (bukan IP), karena Google menolak
+> *Authorized JavaScript origin* berupa alamat IP.

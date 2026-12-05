@@ -23,8 +23,8 @@ class _MainShellState extends State<MainShell> {
   final TugasController _c = Get.find<TugasController>();
   int _index = 0;
 
-  // Placeholder handler untuk tahap 1; akan disambungkan ke TugasController
-  // pada langkah berikutnya sesuai urutan README-MIGRASI.md.
+  // Semua handler delegasi ke TugasController (satu sumber kebenaran).
+  // Signature-nya Future<void> karena menunggu jaringan, bukan lagi instan.
   Future<void> _addMataKuliah(MataKuliahModel mk) => _c.tambahMataKuliah(mk);
   Future<void> _updateMataKuliah(MataKuliahModel updated) =>
       _c.updateMataKuliah(updated);
@@ -38,8 +38,6 @@ class _MainShellState extends State<MainShell> {
     Get.toNamed<void>(
       AppRoutes.mataKuliah,
       arguments: MataKuliahArgs(
-        mataKuliahList: List<MataKuliahModel>.of(_c.mataKuliahList),
-        tasks: List<TaskModel>.of(_c.tugasList),
         onAddMataKuliah: _addMataKuliah,
         onUpdateMataKuliah: _updateMataKuliah,
         onDeleteMataKuliah: _deleteMataKuliah,
@@ -73,23 +71,12 @@ class _MainShellState extends State<MainShell> {
       );
     }
 
-    if (_c.tugasList.isEmpty) {
-      return const Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.task_alt, size: 48, color: AppColors.muted),
-            SizedBox(height: 12),
-            Text('Belum ada tugas.'),
-            SizedBox(height: 8),
-            Text(
-              'Tekan tombol Tambah untuk membuat yang pertama.',
-              style: TextStyle(color: AppColors.muted),
-            ),
-          ],
-        ),
-      );
-    }
+    // Catatan: keadaan "kosong" TIDAK boleh mengembalikan (return) lebih awal
+    // di sini. Kalau bodi diganti seluruhnya saat daftar tugas kosong, tab
+    // Tasks (tempat tombol Tambah) dan tab Schedule (tempat kelola Mata Kuliah)
+    // ikut hilang, sehingga pengguna baru tidak punya jalan sama sekali untuk
+    // membuat data pertama. Empty state ditangani per-layar (Dashboard & Tasks
+    // sudah punya), jadi IndexedStack di bawah selalu tampil.
 
     final currentTasks = List<TaskModel>.of(_c.tugasList);
     final currentMataKuliah = List<MataKuliahModel>.of(_c.mataKuliahList);

@@ -26,6 +26,11 @@ class ApiException implements Exception {
   /// True kalau datanya memang tidak ada (bukan kesalahan pengguna).
   bool get isNotFound => statusCode == 404;
 
+  /// True kalau sesinya tidak lagi sah (belum masuk, atau token kedaluwarsa
+  /// dan dicabut). UI memakai ini untuk mengembalikan pengguna ke layar masuk,
+  /// bukan menampilkan pesan error biasa.
+  bool get isUnauthorized => statusCode == 401;
+
   @override
   String toString() => message;
 }

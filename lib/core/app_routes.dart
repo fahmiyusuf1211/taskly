@@ -1,12 +1,17 @@
-import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import '../controllers/auth_controller.dart';
+import '../controllers/tugas_controller.dart';
 import '../models/mata_kuliah_model.dart';
 import '../models/task_model.dart';
 import '../screens/add_task_screen.dart';
 import '../screens/detail_task_screen.dart';
 import '../screens/main_shell.dart';
+import '../screens/masuk_screen.dart';
 import '../screens/mata_kuliah_screen.dart';
+import '../screens/ubah_profil_screen.dart';
+import 'app_colors.dart';
 
 /// Seluruh aturan navigasi aplikasi ada di file ini.
 ///
@@ -22,9 +27,15 @@ class AppRoutes {
   const AppRoutes._();
 
   static const String home = '/';
+  static const String masuk = '/masuk';
   static const String mataKuliah = '/mata-kuliah';
   static const String tambahTugas = '/tugas/tambah';
   static const String detailTugas = '/tugas/detail';
+  static const String ubahProfil = '/profil/ubah';
+
+  /// Layar pertama saat aplikasi dibuka. Menentukan ke mana pengguna diarahkan
+  /// berdasarkan sesi yang tersimpan — lihat [PintuMasuk] di bawah.
+  static const String pembuka = '/pembuka';
 
   /// Rute yang menerima argumen berupa objek.
   ///
@@ -34,16 +45,22 @@ class AppRoutes {
   /// tidak sesuai, pesan errornya jelas — bukan null yang membingungkan.
   static List<GetPage<dynamic>> get routes => [
         GetPage<dynamic>(
+          name: pembuka,
+          page: () => const PintuMasuk(),
+        ),
+        GetPage<dynamic>(
           name: home,
           page: () => const MainShell(),
+        ),
+        GetPage<dynamic>(
+          name: masuk,
+          page: () => const MasukScreen(),
         ),
         GetPage<dynamic>(
           name: mataKuliah,
           page: () {
             final args = _args<MataKuliahArgs>(name: mataKuliah);
             return MataKuliahScreen(
-              mataKuliahList: args.mataKuliahList,
-              tasks: args.tasks,
               onAddMataKuliah: args.onAddMataKuliah,
               onUpdateMataKuliah: args.onUpdateMataKuliah,
               onDeleteMataKuliah: args.onDeleteMataKuliah,
@@ -72,6 +89,10 @@ class AppRoutes {
             );
           },
         ),
+        GetPage<dynamic>(
+          name: ubahProfil,
+          page: () => const UbahProfilScreen(),
+        ),
       ];
 
   static T _args<T>({required String name}) {
@@ -86,18 +107,66 @@ class AppRoutes {
   }
 }
 
+/// Layar pertama aplikasi: memutuskan MainShell atau layar masuk.
+///
+/// Dipisah dari [MainShell] supaya keputusannya diambil SEBELUM layar data
+/// dibangun. Kalau [MainShell] yang memeriksa sendiri, ia akan sempat memanggil
+/// API tanpa token dan hanya menghasilkan pesan error yang membingungkan.
+///
+/// Pola `.obs`/`Obx` sama dengan layar lain di aplikasi ini.
+class PintuMasuk extends StatefulWidget {
+  const PintuMasuk({super.key});
+
+  @override
+  State<PintuMasuk> createState() => _PintuMasukState();
+}
+
+class _PintuMasukState extends State<PintuMasuk> {
+  @override
+  void initState() {
+    super.initState();
+    _tentukan();
+  }
+
+  Future<void> _tentukan() async {
+    final auth = Get.find<AuthController>();
+    await auth.muatSesi();
+    if (!mounted) return;
+
+    // Auto-login (sesi tersimpan) harus memuat data juga, sama seperti login
+    // manual di layar masuk. Tanpa ini, TugasController tetap kosong: onInit-nya
+    // dijalankan di main() ketika sesi belum terbaca, sehingga guard-nya melewatkan
+    // pemuatan — dan pengguna yang buka ulang aplikasi melihat "Belum ada tugas"
+    // padahal datanya ada di server.
+    if (auth.sudahMasuk) {
+      await Get.find<TugasController>().muatUntukPenggunaBaru();
+      if (!mounted) return;
+      // muatDataAwal bisa menemukan sesi yang sudah tidak berlaku (401) dan
+      // mengalihkan ke layar masuk. Jangan timpa pengalihan itu.
+      if (!auth.sudahMasuk) return;
+    }
+
+    Get.offAllNamed<void>(auth.sudahMasuk ? AppRoutes.home : AppRoutes.masuk);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Hanya tampil sekejap, selama sesi dibaca.
+    return const Scaffold(
+      backgroundColor: AppColors.background,
+      body: Center(child: CircularProgressIndicator()),
+    );
+  }
+}
+
 /// Argumen untuk [AppRoutes.mataKuliah].
 class MataKuliahArgs {
   const MataKuliahArgs({
-    required this.mataKuliahList,
-    required this.tasks,
     required this.onAddMataKuliah,
     required this.onUpdateMataKuliah,
     required this.onDeleteMataKuliah,
   });
 
-  final List<MataKuliahModel> mataKuliahList;
-  final List<TaskModel> tasks;
   final Future<void> Function(MataKuliahModel) onAddMataKuliah;
   final Future<void> Function(MataKuliahModel) onUpdateMataKuliah;
   final Future<void> Function(String) onDeleteMataKuliah;
@@ -127,6 +196,6 @@ class DetailTugasArgs {
 
   final TaskModel task;
   final List<MataKuliahModel> mataKuliahList;
-  final ValueChanged<TaskModel> onUpdateTask;
-  final ValueChanged<String> onDeleteTask;
+  final Future<void> Function(TaskModel) onUpdateTask;
+  final Future<void> Function(String) onDeleteTask;
 }

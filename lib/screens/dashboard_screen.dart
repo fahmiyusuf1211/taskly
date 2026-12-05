@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+
+import '../controllers/auth_controller.dart';
 import '../core/app_colors.dart';
 import '../models/task_model.dart';
 import '../widgets/neo_card.dart';
@@ -20,7 +23,9 @@ class DashboardScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final completed = tasks.where((t) => t.status == TaskStatus.completed).length;
     final progress = tasks.isEmpty ? 0.0 : completed / tasks.length;
-    const firstName = 'Nailul';
+
+    // Nama pemilik akun yang sedang masuk — bukan ditulis mati di sini.
+    final auth = Get.find<AuthController>();
 
     // Prioritaskan tugas yang belum selesai dan urutkan berdasarkan skor tertinggi
     final sortedUpcoming = List<TaskModel>.from(tasks)
@@ -57,21 +62,25 @@ class DashboardScreen extends StatelessWidget {
             ),
             CircleAvatar(
               backgroundColor: AppColors.yellow,
-              child: const Text(
-                'N',
-                style: TextStyle(fontWeight: FontWeight.w900, color: AppColors.ink),
+              child: Obx(
+                () => Text(
+                  auth.inisial,
+                  style: const TextStyle(fontWeight: FontWeight.w900, color: AppColors.ink),
+                ),
               ),
             ),
           ],
         ),
         const SizedBox(height: 26),
-        Text(
-          'HELLO, $firstName! 👋',
-          style: const TextStyle(
-            fontSize: 12,
-            letterSpacing: 1.3,
-            fontWeight: FontWeight.w900,
-            color: AppColors.primary,
+        Obx(
+          () => Text(
+            'HELLO, ${auth.nama}! 👋',
+            style: const TextStyle(
+              fontSize: 12,
+              letterSpacing: 1.3,
+              fontWeight: FontWeight.w900,
+              color: AppColors.primary,
+            ),
           ),
         ),
         const SizedBox(height: 5),

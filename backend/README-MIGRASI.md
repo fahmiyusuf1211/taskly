@@ -377,7 +377,6 @@ dan di `CHECK` constraint `backend/db/schema.sql`.
 
 `jobdesk.md` menugaskan `TugasController` dengan `.obs`/`Obx`. Pola yang sama,
 hanya pembungkusnya berbeda:
-
 ```dart
 class TugasController extends GetxController {
   final _api = ApiService();
@@ -480,6 +479,9 @@ Kalau ingin menguji keadaan gagal: matikan API sebentar
 error muncul dengan tombol "Coba lagi", lalu nyalakan lagi dan tekan tombolnya.
 **Jangan lupa dinyalakan kembali.**
 
+Alternatif yang tidak mengganggu siapa pun: di browser, buka DevTools → tab
+Network → centang **Offline**, lalu tekan tombolnya.
+
 ---
 
 ## 10. Referensi cepat method `ApiService`
@@ -499,8 +501,17 @@ error muncul dengan tombol "Coba lagi", lalu nyalakan lagi dan tekan tombolnya.
 | `deleteTugas(id)` | `void` |
 | `getStats()` | `TugasStats` (total/todo/inProgress/completed/overdue/dueThisWeek) |
 | `checkHealth()` | `bool` |
+| `daftar(email:, nama:, password:)` | `({token, pengguna})` — identitas boleh email atau nama pengguna |
+| `masuk(email:, password:)` | `({token, pengguna})` |
+| `keluar()` | `void` — mencabut token di server |
+| `penggunaSaatIni()` | `PenggunaModel` — pemilik token |
 | `close()` | tutup HTTP client |
 
 Semua method melempar `ApiException` dengan `message` berbahasa Indonesia
 dan `statusCode`. Gunakan `e.isNetworkError` untuk membedakan masalah jaringan
-dari kesalahan validasi.
+dari kesalahan validasi, dan `e.isUnauthorized` (401) untuk mengembalikan
+pengguna ke layar masuk.
+
+**Sejak multi-user, semua endpoint data butuh token.** `ApiService` mengambilnya
+dari `ApiConfig.token` (diisi setelah `masuk()`/`daftar()`), jadi tidak ada
+parameter token di tiap method.

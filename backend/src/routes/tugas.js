@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { query } from '../db.js';
+import { requireAuth } from '../lib/auth.js';
 import { TASK_SELECT, toTask } from '../lib/serialize.js';
 import {
   asyncRoute,
@@ -17,6 +18,24 @@ const router = Router();
 const STATUSES = ['todo', 'inProgress', 'completed'];
 const JOIN = 'FROM tugas t JOIN mata_kuliah mk ON mk.id = t.mata_kuliah_id';
 
+// Semua query di file ini difilter `user_id` milik pengguna yang sedang masuk.
+// `req.user.id` datang dari token (lib/auth.js); ia tidak pernah dibaca dari
+// body, supaya tidak bisa dipalsukan dari sisi klien.
+router.use(requireAuth);
+
+// Memastikan mata kuliah yang dirujuk memang milik pengguna ini.
+//
+// Tanpa pemeriksaan ini, orang bisa menempelkan tugas ke mata kuliah milik
+// orang lain dengan cara menebak idnya — dan JOIN di bawah akan menampilkan
+// nama mata kuliah milik orang itu.
+async function pastikanMatkulMilikSendiri(mataKuliahId, userId) {
+  const { rows } = await query(
+    'SELECT 1 FROM mata_kuliah WHERE id = $1 AND user_id = $2',
+    [mataKuliahId, userId],
+  );
+  if (!rows[0]) throw badRequest('Mata kuliah tidak ditemukan');
+}
+
 // GET /api/tugas?status=&mata_kuliah_id=&search=&sort=&limit=&offset=
 //
 // Catatan: tidak ada parameter `sort=prioritas` di sini dengan sengaja.
@@ -26,8 +45,9 @@ const JOIN = 'FROM tugas t JOIN mata_kuliah mk ON mk.id = t.mata_kuliah_id';
 router.get(
   '/',
   asyncRoute(async (req, res) => {
-    const conditions = [];
-    const values = [];
+    // Kondisi pertama selalu milik pengguna yang sedang masuk.
+    const conditions = ['t.user_id = $1'];
+    const values = [req.user.id];
 
     if (req.query.status) {
       values.push(requireEnum(req.query.status, 'status', STATUSES));
@@ -62,7 +82,7 @@ router.get(
     const offset = Math.max(Number(req.query.offset ?? 0) || 0, 0);
     values.push(limit, offset);
 
-    const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
+    const where = `WHERE ${conditions.join(' AND ')}`;
     const { rows } = await query(
       `SELECT ${TASK_SELECT} ${JOIN} ${where}
        ORDER BY ${sort}, t.id
@@ -79,7 +99,7 @@ router.get(
 // dan endpoint ini tidak pernah tercapai.
 router.get(
   '/stats/summary',
-  asyncRoute(async (_req, res) => {
+  asyncRoute(async (req, res) => {
     const { rows } = await query(
       `SELECT
          count(*)::int                                                          AS total,
@@ -90,7 +110,9 @@ router.get(
          count(*) FILTER (WHERE status <> 'completed'
                             AND deadline >= now()
                             AND deadline < now() + interval '7 days')::int      AS due_this_week
-       FROM tugas`,
+       FROM tugas
+       WHERE user_id = $1`,
+      [req.user.id],
     );
 
     const row = rows[0];
@@ -111,9 +133,10 @@ router.get(
 router.get(
   '/:id',
   asyncRoute(async (req, res) => {
-    const { rows } = await query(`SELECT ${TASK_SELECT} ${JOIN} WHERE t.id = $1`, [
-      req.params.id,
-    ]);
+    const { rows } = await query(
+      `SELECT ${TASK_SELECT} ${JOIN} WHERE t.id = $1 AND t.user_id = $2`,
+      [req.params.id, req.user.id],
+    );
     if (!rows[0]) throw notFound('Tugas tidak ditemukan');
     res.json({ data: toTask(rows[0]) });
   }),
@@ -131,19 +154,14 @@ router.post(
     const pemahaman = requireInt(body.pemahaman ?? 3, 'pemahaman', { min: 1, max: 5 });
     const status = requireEnum(body.status ?? 'todo', 'status', STATUSES);
 
-    let inserted;
-    try {
-      ({ rows: [inserted] } = await query(
-        `INSERT INTO tugas (title, mata_kuliah_id, description, deadline, pemahaman, status)
-         VALUES ($1, $2, $3, $4, $5, $6)
-         RETURNING id`,
-        [title, mataKuliahId, description, deadline, pemahaman, status],
-      ));
-    } catch (err) {
-      // 23503 = foreign_key_violation: mata kuliah yang dirujuk tidak ada.
-      if (err.code === '23503') throw badRequest('Mata kuliah tidak ditemukan');
-      throw err;
-    }
+    await pastikanMatkulMilikSendiri(mataKuliahId, req.user.id);
+
+    const { rows: [inserted] } = await query(
+      `INSERT INTO tugas (user_id, title, mata_kuliah_id, description, deadline, pemahaman, status)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)
+       RETURNING id`,
+      [req.user.id, title, mataKuliahId, description, deadline, pemahaman, status],
+    );
 
     // Baca ulang dengan JOIN supaya bentuk responsnya sama dengan GET.
     const { rows } = await query(`SELECT ${TASK_SELECT} ${JOIN} WHERE t.id = $1`, [inserted.id]);
@@ -163,20 +181,16 @@ router.put(
     const pemahaman = requireInt(body.pemahaman ?? 3, 'pemahaman', { min: 1, max: 5 });
     const status = requireEnum(body.status ?? 'todo', 'status', STATUSES);
 
-    let updated;
-    try {
-      ({ rows: [updated] } = await query(
-        `UPDATE tugas
-         SET title = $1, mata_kuliah_id = $2, description = $3,
-             deadline = $4, pemahaman = $5, status = $6
-         WHERE id = $7
-         RETURNING id`,
-        [title, mataKuliahId, description, deadline, pemahaman, status, req.params.id],
-      ));
-    } catch (err) {
-      if (err.code === '23503') throw badRequest('Mata kuliah tidak ditemukan');
-      throw err;
-    }
+    await pastikanMatkulMilikSendiri(mataKuliahId, req.user.id);
+
+    const { rows: [updated] } = await query(
+      `UPDATE tugas
+       SET title = $1, mata_kuliah_id = $2, description = $3,
+           deadline = $4, pemahaman = $5, status = $6
+       WHERE id = $7 AND user_id = $8
+       RETURNING id`,
+      [title, mataKuliahId, description, deadline, pemahaman, status, req.params.id, req.user.id],
+    );
     if (!updated) throw notFound('Tugas tidak ditemukan');
 
     const { rows } = await query(`SELECT ${TASK_SELECT} ${JOIN} WHERE t.id = $1`, [updated.id]);
@@ -197,7 +211,9 @@ router.patch(
       fields.push(`title = $${values.length}`);
     }
     if (body.mataKuliahId !== undefined) {
-      values.push(requireString(body.mataKuliahId, 'mataKuliahId', { max: 64 }));
+      const mataKuliahId = requireString(body.mataKuliahId, 'mataKuliahId', { max: 64 });
+      await pastikanMatkulMilikSendiri(mataKuliahId, req.user.id);
+      values.push(mataKuliahId);
       fields.push(`mata_kuliah_id = $${values.length}`);
     }
     if (body.description !== undefined) {
@@ -219,17 +235,14 @@ router.patch(
 
     if (fields.length === 0) throw badRequest('Tidak ada field yang diubah');
 
-    values.push(req.params.id);
-    let updated;
-    try {
-      ({ rows: [updated] } = await query(
-        `UPDATE tugas SET ${fields.join(', ')} WHERE id = $${values.length} RETURNING id`,
-        values,
-      ));
-    } catch (err) {
-      if (err.code === '23503') throw badRequest('Mata kuliah tidak ditemukan');
-      throw err;
-    }
+    // Dua parameter terakhir: id tugas dan pemiliknya.
+    values.push(req.params.id, req.user.id);
+    const { rows: [updated] } = await query(
+      `UPDATE tugas SET ${fields.join(', ')}
+       WHERE id = $${values.length - 1} AND user_id = $${values.length}
+       RETURNING id`,
+      values,
+    );
     if (!updated) throw notFound('Tugas tidak ditemukan');
 
     const { rows } = await query(`SELECT ${TASK_SELECT} ${JOIN} WHERE t.id = $1`, [updated.id]);
@@ -241,7 +254,10 @@ router.patch(
 router.delete(
   '/:id',
   asyncRoute(async (req, res) => {
-    const { rowCount } = await query('DELETE FROM tugas WHERE id = $1', [req.params.id]);
+    const { rowCount } = await query('DELETE FROM tugas WHERE id = $1 AND user_id = $2', [
+      req.params.id,
+      req.user.id,
+    ]);
     if (rowCount === 0) throw notFound('Tugas tidak ditemukan');
     res.status(204).end();
   }),

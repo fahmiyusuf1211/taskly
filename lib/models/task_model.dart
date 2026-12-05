@@ -89,7 +89,7 @@ class TaskModel {
       'deadline': deadline.toUtc().toIso8601String(),
       'description': description,
       'pemahaman': pemahaman,
-      'status': _statusToString(status),
+      'status': statusToString(status),
     };
   }
 
@@ -105,7 +105,7 @@ class TaskModel {
       'deadline': deadline.toUtc().toIso8601String(),
       'description': description,
       'pemahaman': pemahaman,
-      'status': _statusToString(status),
+      'status': statusToString(status),
     };
   }
 
@@ -155,7 +155,11 @@ class TaskModel {
     }
   }
 
-  static String _statusToString(TaskStatus status) {
+  /// Kebalikan dari [_statusFromString]; satu-satunya tempat enum diubah jadi
+  /// string. Dipakai [toJson], [toRequestJson], dan controller saat PATCH
+  /// status — supaya menambah nilai baru cukup diubah di sini dan di CHECK
+  /// constraint backend/db/schema.sql.
+  static String statusToString(TaskStatus status) {
     switch (status) {
       case TaskStatus.todo:
         return 'todo';

@@ -44,6 +44,61 @@ akan basi setiap kali tanggal berganti.
 
 Semua respons dibungkus `{ "data": ... }`, error `{ "error": "..." }`.
 
+**Sejak multi-user, semua endpoint data butuh sesi.** Sertakan header:
+
+```
+Authorization: Bearer <token>
+```
+
+Tanpa itu dijawab `401`. Token didapat dari `/api/auth/login`.
+
+### Autentikasi
+
+| Method | Path | Keterangan |
+|---|---|---|
+| POST | `/api/auth/register` | `{ email, nama, password }` — sekaligus menyalin katalog mata kuliah bawaan |
+| POST | `/api/auth/login` | `{ email, password }` — balikan `{ token, user }` |
+| POST | `/api/auth/google` | `{ idToken }` — masuk dengan akun Google (lihat di bawah) |
+| POST | `/api/auth/logout` | mencabut token yang sedang dipakai (butuh sesi) |
+| GET | `/api/auth/me` | pemilik token (butuh sesi) |
+
+`email` menerima alamat surel **atau** nama pengguna biasa. Kalau isinya
+mengandung `@`, bentuknya harus seperti email; kalau tidak, dianggap nama
+pengguna. Pendaftaran sekaligus menyisipkan empat mata kuliah bawaan
+(Pemrograman Mobile 3 SKS, Basis Data 3, Rekayasa Perangkat Lunak 2,
+Kecerdasan Buatan 4) dalam satu transaksi bersama pembuatan akun.
+
+Kata sandi di-hash dengan `scrypt` dari Node sendiri — tidak ada dependency
+tambahan. Sesi disimpan di tabel `sessions` (token opaque, bukan JWT) supaya
+bisa dicabut saat logout dan gampang diperiksa: `SELECT * FROM sessions`.
+
+#### Masuk dengan Google
+
+Aplikasi mengirim idToken yang diterima dari Google, server yang memutuskan.
+idToken diperiksa ke `oauth2.googleapis.com/tokeninfo` — tanda tangannya
+diverifikasi Google di sana, jadi server ini tidak perlu membawa kunci publik
+atau paket JWT. Yang diperiksa sendiri: `aud` harus sama dengan
+`GOOGLE_CLIENT_ID`, `iss` harus Google, dan `email_verified` harus true.
+
+Butuh satu variabel di `.env`:
+
+```
+GOOGLE_CLIENT_ID=<client id tipe Web application>.apps.googleusercontent.com
+```
+
+Nilainya **sama** dengan `GOOGLE_CLIENT_ID` yang dipakai aplikasi
+(`--dart-define`). Client ID tipe Android (yang berisi package name + SHA-1)
+tidak bisa dipakai: Android memakainya untuk mengenali aplikasi, sedangkan
+yang menentukan `aud` idToken adalah client tipe Web application.
+
+Akun dicari lewat email. Kalau belum ada, dibuatkan sekalian dengan katalog
+mata kuliah bawaan. Akun Google tidak punya kata sandi — kolomnya diisi
+penanda `google$tanpa-kata-sandi` yang tidak mungkin cocok dengan hash scrypt,
+jadi login email+sandi untuk akun itu selalu ditolak. Akun lama yang dibuat
+dengan email+sandi tetap memakai akun yang sama saat masuk lewat Google; kata
+sandinya tidak dihapus.
+
+
 ### Mata kuliah
 
 | Method | Path | Keterangan |
@@ -229,16 +284,89 @@ batas `< now() + 7 hari`, jadi tugas itu berada sedikit di luar batas.
 ssh taskly sudo journalctl -u taskly-api -f
 ```
 
+### Migrasi ke multi-user (dijalankan SEKALI)
+
+`deploy.sh` menjalankan `schema.sql` yang idempoten, jadi aman diulang. Tapi
+perubahan dari database berisi ke multi-user **tidak** idempoten — kolom
+`user_id` harus diisi dulu sebelum dijadikan wajib. Karena itu dipisah:
+
+```bash
+# WAJIB: cadangkan dulu. Kalau langkah di bawah salah akun, datanya hanya
+# bisa kembali dari dump ini.
+ssh taskly 'sudo -u postgres pg_dump taskly' > taskly-sebelum-multiuser.sql
+
+# kirim berkas migrasi lalu jalankan
+scp backend/db/migrate-multiuser.sql taskly:/tmp/
+ssh taskly 'sudo -u postgres psql -d taskly -f /tmp/migrate-multiuser.sql'
+```
+
+Isi migrasi: mengumpulkan semua data yang belum berpemilik ke satu akun demo
+(`demo@taskly.test`, kata sandi `demo-taskly`), lalu menjadikan `user_id` wajib.
+Aman dijalankan pada database kosong.
+
+Akun demo itu sama dengan yang dipakai tombol **"Masuk sebagai akun demo"** di
+layar masuk aplikasi, jadi data hasil migrasi langsung bisa dilihat tanpa
+mendaftar. Kata sandinya ditulis di `lib/core/config.dart` — memang tidak
+rahasia karena akun ini cuma untuk mencoba. Kalau aplikasinya dipakai orang
+lain, ganti kata sandi akun itu di server dan sesuaikan nilainya di sana.
+
+### Menguji API
+
+```bash
+# di server, terhadap database uji yang dibuat-dihapus otomatis (aman untuk prod)
+./backend/test/run-remote.sh
+
+# atau di laptop, kalau ada PostgreSQL sendiri
+cd backend && npm start          # di terminal lain
+BASE_URL=http://127.0.0.1:3000 npm test
+```
+
+Yang diuji bukan cuma CRUD: **apakah satu pengguna bisa membaca atau mengubah
+data pengguna lain** (harus 404/401), dan apakah mata kuliah bawaan benar-benar
+tersalin saat mendaftar.
+
 ### Build web
 
 Build Flutter web **di laptop**, bukan di server — VM hanya punya 442 MB RAM
-dan compiler Dart butuh jauh lebih besar dari itu.
+dan compiler Dart butuh jauh lebih besar dari itu. Satu perintah:
 
 ```bash
-flutter build web --release
-tar -C build/web -czf - . | ssh taskly \
-  'sudo rm -rf /var/www/taskly/* && sudo tar -C /var/www/taskly -xzf - && sudo chown -R www-data:www-data /var/www/taskly'
+./backend/deploy/deploy-web.sh
 ```
+
+Skrip itu menjalankan `flutter build web --web-content-hash` dengan
+`--dart-define=API_BASE_URL=https://taskly.mugtea.my.id`, lalu mengirim
+hasilnya ke `/var/www/taskly`.
+
+Alamat API harus **domain**, bukan IP: halaman yang dibuka lewat domain tapi
+memanggil API lewat IP ditolak browser sebagai campur-origin.
+
+### Nama domain (wajib untuk login Google di browser)
+
+Aplikasi Android memakai `https://16.78.104.237` — alamat itu sudah tertanam
+di APK yang beredar. Itu tidak bisa dipakai Flutter web karena Google menolak
+Authorized JavaScript origin berupa alamat IP ("must end with a public
+top-level domain"). Karena itu ada alamat kedua, `https://taskly.mugtea.my.id`,
+yang melayani isi yang sama.
+
+Sekali saja, berurutan:
+
+```bash
+# 1. Di Cloudflare: Type A, Name taskly, Content 16.78.104.237,
+#    Proxy = DNS only (awan kelabu). Certbot memvalidasi lewat port 80
+#    langsung; Cloudflare yang mem-proxy akan menjawab challenge itu sendiri.
+# 2. Setelah DNS menyebar, dari laptop:
+./backend/deploy/setup-domain.sh
+# 3. Di Google Cloud Console, client PEPMD web: tambah
+#    https://taskly.mugtea.my.id ke Authorized JavaScript origins.
+# 4. Unggah aplikasinya:
+./backend/deploy/deploy-web.sh
+```
+
+`setup-domain.sh` meminta sertifikat lewat webroot (nginx tidak perlu
+dihentikan), memasang blok nginx untuk domain, lalu memverifikasi. Sertifikat
+domain berlaku 90 hari dan ikut timer `certbot-renew`; sertifikat alamat IP
+tetap terpisah dengan profil shortlived 6 hari.
 
 ## Berkas deployment
 
@@ -247,6 +375,10 @@ tar -C build/web -czf - . | ssh taskly \
 | `deploy/postgres-99-taskly.conf` | `/etc/postgresql/17/main/conf.d/99-taskly.conf` |
 | `deploy/taskly-api.service` | `/etc/systemd/system/taskly-api.service` |
 | `deploy/nginx-taskly.conf` | `/etc/nginx/sites-available/taskly` |
+| `deploy/nginx-taskly-app.conf` | `/etc/nginx/snippets/taskly-app.conf` |
+| `deploy/nginx-taskly-domain.conf` | `/etc/nginx/sites-available/taskly-domain` |
 | `deploy/certbot-renew.service` | `/etc/systemd/system/certbot-renew.service` |
 | `deploy/certbot-renew.timer` | `/etc/systemd/system/certbot-renew.timer` |
 | `deploy/deploy.sh` | dijalankan dari laptop |
+| `deploy/setup-domain.sh` | dijalankan dari laptop, sekali |
+| `deploy/deploy-web.sh` | dijalankan dari laptop, tiap rilis web |

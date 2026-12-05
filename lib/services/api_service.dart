@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 
 import '../core/config.dart';
 import '../models/mata_kuliah_model.dart';
+import '../models/pengguna_model.dart';
 import '../models/task_model.dart';
 import 'api_exception.dart';
 
@@ -37,6 +38,78 @@ class ApiService {
 
   /// Dipanggil sekali saat aplikasi selesai (mis. di dispose controller).
   void close() => _client.close();
+
+  // ==========================================================================
+  // AUTENTIKASI
+  // ==========================================================================
+
+  /// POST /api/auth/register — membuat akun, sekaligus menyalin katalog mata
+  /// kuliah bawaan di server.
+  ///
+  /// [email] boleh diisi alamat surel atau nama pengguna biasa (tanpa '@');
+  /// server menerima keduanya.
+  Future<({String token, PenggunaModel pengguna})> daftar({
+    required String email,
+    required String nama,
+    required String password,
+  }) async {
+    final json = await _send('POST', '/api/auth/register', body: {
+      'email': email,
+      'nama': nama,
+      'password': password,
+    });
+    return _bacaSesi(json);
+  }
+
+  /// POST /api/auth/login
+  Future<({String token, PenggunaModel pengguna})> masuk({
+    required String email,
+    required String password,
+  }) async {
+    final json = await _send('POST', '/api/auth/login', body: {
+      'email': email,
+      'password': password,
+    });
+    return _bacaSesi(json);
+  }
+
+  /// POST /api/auth/google — masuk memakai idToken dari Google.
+  ///
+  /// Server yang memeriksa tokennya dan menerbitkan sesi; aplikasi tidak
+  /// menyimpan apa pun dari Google selain token sesi Taskly.
+  Future<({String token, PenggunaModel pengguna})> masukGoogle(String idToken) async {
+    final json = await _send('POST', '/api/auth/google', body: {'idToken': idToken});
+    return _bacaSesi(json);
+  }
+
+  /// POST /api/auth/logout — mencabut token di server.
+  Future<void> keluar() async {
+    await _send('POST', '/api/auth/logout');
+  }
+
+  /// GET /api/auth/me — memastikan token masih berlaku dan mengambil pemiliknya.
+  Future<PenggunaModel> penggunaSaatIni() async {
+    final json = await _send('GET', '/api/auth/me');
+    final data = json['data'] as Map<String, dynamic>;
+    return PenggunaModel.fromJson(data['user'] as Map<String, dynamic>);
+  }
+
+  /// PUT /api/auth/me — mengubah nama tampilan sendiri.
+  ///
+  /// Email tidak ikut: ia identitas untuk masuk, bukan data profil.
+  Future<PenggunaModel> ubahNama(String nama) async {
+    final json = await _send('PUT', '/api/auth/me', body: {'nama': nama});
+    final data = json['data'] as Map<String, dynamic>;
+    return PenggunaModel.fromJson(data['user'] as Map<String, dynamic>);
+  }
+
+  ({String token, PenggunaModel pengguna}) _bacaSesi(Map<String, dynamic> json) {
+    final data = json['data'] as Map<String, dynamic>;
+    return (
+      token: data['token'] as String,
+      pengguna: PenggunaModel.fromJson(data['user'] as Map<String, dynamic>),
+    );
+  }
 
   // ==========================================================================
   // MATA KULIAH
@@ -222,6 +295,14 @@ class ApiService {
 
     final request = http.Request(method, uri)
       ..headers['Accept'] = 'application/json';
+
+    // Token sesi (kalau sudah masuk) disisipkan di semua permintaan data.
+    // WAJIB ada di layar mana pun selain login: sejak server memfilter per pengguna,
+    // permintaan tanpa token dijawab 401.
+    final token = ApiConfig.token;
+    if (token != null && token.isNotEmpty) {
+      request.headers['Authorization'] = 'Bearer $token';
+    }
 
     if (body != null) {
       request.headers['Content-Type'] = 'application/json; charset=utf-8';

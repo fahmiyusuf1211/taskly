@@ -10,9 +10,12 @@
 
 import 'dart:io';
 
+import 'package:taskly/core/config.dart';
 import 'package:taskly/models/task_model.dart';
 import 'package:taskly/services/api_exception.dart';
 import 'package:taskly/services/api_service.dart';
+
+import 'login_helper.dart';
 
 var _lulus = 0;
 var _gagal = 0;
@@ -30,7 +33,7 @@ void cek(String label, bool kondisi, [String? detail]) {
 Future<void> main() async {
   final api = ApiService();
 
-  print('Server: ${api.runtimeType}');
+  print('Server: ${ApiConfig.baseUrl}');
   print('');
 
   // --- 0. Health -----------------------------------------------------------
@@ -41,6 +44,17 @@ Future<void> main() async {
     print('\nServer tidak sehat, sisa tes dibatalkan.');
     exit(1);
   }
+
+  // Sejak multi-user semua endpoint data butuh token. Akun dibuat otomatis
+  // kalau belum ada; lihat tool/login_helper.dart untuk mengubahnya.
+  print('[0b] masuk');
+  final pengguna = await masukUntukSkrip(api);
+  cek('token terisi', ApiConfig.sudahMasuk);
+  cek('pengguna punya nama', pengguna.nama.isNotEmpty);
+
+  print('[0c] me');
+  final aku = await api.penggunaSaatIni();
+  cek('/api/auth/me mengembalikan pemilik token', aku.id == pengguna.id);
 
   // --- 1. Mata kuliah: create ---------------------------------------------
   print('[1] createMataKuliah');
