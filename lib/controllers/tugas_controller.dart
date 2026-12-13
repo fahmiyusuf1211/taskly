@@ -5,12 +5,16 @@ import '../models/mata_kuliah_model.dart';
 import '../models/task_model.dart';
 import '../services/api_exception.dart';
 import '../services/api_service.dart';
+import '../services/notif_service.dart';
 import 'auth_controller.dart';
 
 class TugasController extends GetxController {
-  TugasController({ApiService? apiService}) : _api = apiService ?? ApiService();
+  TugasController({ApiService? apiService, NotifService? notifService})
+      : _api = apiService ?? ApiService(),
+        _notif = notifService ?? NotifService.instance;
 
   final ApiService _api;
+  final NotifService _notif;
 
   final RxList<TaskModel> tugasList = <TaskModel>[].obs;
   final RxList<MataKuliahModel> mataKuliahList = <MataKuliahModel>[].obs;
@@ -71,6 +75,7 @@ class TugasController extends GetxController {
 
       mataKuliahList.assignAll(hasil[0] as List<MataKuliahModel>);
       tugasList.assignAll(hasil[1] as List<TaskModel>);
+      await _notif.sinkronkanSemua(tugasList);
     } on ApiException catch (e) {
       // 401 = sesi tidak berlaku lagi (kedaluwarsa atau dicabut dari perangkat
       // lain). Tidak ada gunanya menampilkan pesan error di layar data —
@@ -107,6 +112,7 @@ class TugasController extends GetxController {
       if (idxTerbaru != -1) {
         tugasList[idxTerbaru] = terbaru;
       }
+      await _notif.jadwalkanUntukTugas(terbaru);
     } on ApiException catch (e) {
       // Kembalikan status semula jika server gagal
       final idxGagal = tugasList.indexWhere((t) => t.id == task.id);
@@ -127,6 +133,7 @@ class TugasController extends GetxController {
     try {
       final baru = await _api.createTugas(task);
       tugasList.insert(0, baru);
+      await _notif.jadwalkanUntukTugas(baru);
     } on ApiException catch (e) {
       Get.snackbar('Gagal Menambah Tugas', e.message);
       rethrow;
@@ -143,6 +150,7 @@ class TugasController extends GetxController {
       if (index != -1) {
         tugasList[index] = hasil;
       }
+      await _notif.jadwalkanUntukTugas(hasil);
     } on ApiException catch (e) {
       Get.snackbar('Gagal Mengubah Tugas', e.message);
       rethrow;
@@ -156,6 +164,7 @@ class TugasController extends GetxController {
     try {
       await _api.deleteTugas(id);
       tugasList.removeWhere((t) => t.id == id);
+      await _notif.batalkanUntukTugas(id);
     } on ApiException catch (e) {
       Get.snackbar('Gagal Menghapus Tugas', e.message);
       rethrow;
@@ -204,6 +213,7 @@ class TugasController extends GetxController {
       final jumlahTugasTerhapus = await _api.deleteMataKuliah(id);
       mataKuliahList.removeWhere((mk) => mk.id == id);
       tugasList.removeWhere((t) => t.mataKuliah.id == id);
+      await _notif.sinkronkanSemua(tugasList);
       if (jumlahTugasTerhapus > 0) {
         Get.snackbar(
           'Mata Kuliah Dihapus',

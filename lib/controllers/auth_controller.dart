@@ -5,6 +5,7 @@ import '../models/pengguna_model.dart';
 import '../services/api_exception.dart';
 import '../services/api_service.dart';
 import '../services/google_auth.dart';
+import '../services/notif_service.dart';
 import '../services/sesi_store.dart';
 
 /// Keadaan masuk/keluar aplikasi.
@@ -149,6 +150,7 @@ class AuthController extends GetxController {
       // diabaikan dengan sengaja
     } finally {
       await SesiStore.hapus();
+      await NotifService.instance.batalkanSemua();
       // Akun Google juga dilepas, supaya login berikutnya menampilkan pemilih
       // akun lagi, bukan langsung memakai akun yang tadi.
       await GoogleAuth.keluar();
@@ -162,6 +164,7 @@ class AuthController extends GetxController {
   /// Dipanggil saat server menjawab 401 di layar mana pun.
   Future<void> sesiHabis() async {
     await SesiStore.hapus();
+    await NotifService.instance.batalkanSemua();
     pengguna.value = null;
   }
 

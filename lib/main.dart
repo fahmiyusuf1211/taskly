@@ -4,9 +4,13 @@ import 'package:get/get.dart';
 import 'controllers/auth_controller.dart';
 import 'controllers/tugas_controller.dart';
 import 'core/app_routes.dart';
+import 'services/notif_service.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Inisialisasi notifikasi lokal lebih awal (otomatis dilewati di Web).
+  await NotifService.instance.inisialisasi();
 
   // AuthController lebih dulu: PintuMasuk (layar pertama) memakainya untuk
   // memutuskan apakah pengguna langsung masuk atau harus login.

@@ -10,6 +10,7 @@ import '../screens/detail_task_screen.dart';
 import '../screens/main_shell.dart';
 import '../screens/masuk_screen.dart';
 import '../screens/mata_kuliah_screen.dart';
+import '../screens/notif_settings_screen.dart';
 import '../screens/ubah_profil_screen.dart';
 import 'app_colors.dart';
 
@@ -32,6 +33,7 @@ class AppRoutes {
   static const String tambahTugas = '/tugas/tambah';
   static const String detailTugas = '/tugas/detail';
   static const String ubahProfil = '/profil/ubah';
+  static const String pengaturanNotif = '/profil/notifikasi';
 
   /// Layar pertama saat aplikasi dibuka. Menentukan ke mana pengguna diarahkan
   /// berdasarkan sesi yang tersimpan — lihat [PintuMasuk] di bawah.
@@ -92,6 +94,10 @@ class AppRoutes {
         GetPage<dynamic>(
           name: ubahProfil,
           page: () => const UbahProfilScreen(),
+        ),
+        GetPage<dynamic>(
+          name: pengaturanNotif,
+          page: () => const NotifSettingsScreen(),
         ),
       ];
 

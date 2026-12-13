@@ -54,6 +54,10 @@ dependencies:
   google_identity_services_web: ^0.3.3
   web: ^1.1.0
 
+  # Notifikasi pengingat deadline lokal (Android & iOS; dilewati di Web).
+  flutter_local_notifications: ^19.0.0
+  timezone: ^0.10.0
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
