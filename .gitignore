@@ -62,3 +62,6 @@ app.*.map.json
 
 # Cache Kotlin build (flutter build apk)
 android/.kotlin/
+
+# Keystore rilis (lihat android/README-SIGNING.md)
+android/keystore/
