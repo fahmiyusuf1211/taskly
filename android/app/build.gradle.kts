@@ -1,7 +1,29 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
+}
+
+// Keystore untuk build rilis.
+//
+// Tanpa berkas ini, build memakai debug keystore bawaan mesin yang
+// membangunnya — dan itu masalah: kunci debug berbeda di tiap mesin, jadi
+// APK hasil build di mesin lain tidak bisa dipasang menimpa APK lama
+// ("App not installed as package appears to be invalid") dan login Google
+// ditolak karena SHA-1 aplikasi tidak cocok dengan yang terdaftar di
+// Google Cloud Console.
+//
+// Isi android/key.properties (tidak ikut git):
+//   storeFile=keystore/taskly.jks
+//   storePassword=...
+//   keyAlias=...
+//   keyPassword=...
+val berkasKunci = rootProject.file("key.properties")
+val adaKunci = berkasKunci.exists()
+val kunci = Properties().apply {
+    if (adaKunci) berkasKunci.inputStream().use { load(it) }
 }
 
 android {
@@ -31,11 +53,30 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (adaKunci) {
+            create("rilis") {
+                // rootProject.file(), bukan file(): `file()` di dalam blok
+                // android{} resolve relatif ke android/app/, sedangkan isi
+                // key.properties ditulis relatif ke folder android/.
+                storeFile = rootProject.file(kunci.getProperty("storeFile"))
+                storePassword = kunci.getProperty("storePassword")
+                keyAlias = kunci.getProperty("keyAlias")
+                keyPassword = kunci.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            // Kalau keystore tersedia, pakai itu supaya tanda tangannya stabil
+            // di semua mesin. Tanpa keystore, jatuh ke debug key agar
+            // `flutter build apk` tetap jalan di mesin baru.
+            signingConfig = if (adaKunci) {
+                signingConfigs.getByName("rilis")
+            } else {
+                signingConfigs.getByName("debug")
+            }
         }
     }
 }
