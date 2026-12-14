@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 
 import '../controllers/auth_controller.dart';
 import '../core/app_colors.dart';
+import '../core/app_routes.dart';
 import '../models/task_model.dart';
 import '../widgets/neo_card.dart';
 import '../widgets/task_tile.dart';
@@ -57,7 +58,8 @@ class DashboardScreen extends StatelessWidget {
             ),
             const Spacer(),
             IconButton(
-              onPressed: () {},
+              tooltip: 'Pengaturan Notifikasi',
+              onPressed: () => Get.toNamed<void>(AppRoutes.pengaturanNotif),
               icon: const Icon(Icons.notifications_none_rounded),
             ),
             CircleAvatar(

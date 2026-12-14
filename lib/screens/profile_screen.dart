@@ -62,7 +62,7 @@ class ProfileScreen extends StatelessWidget {
 
         const SizedBox(height: 20),
         _setting(Icons.person_outline, 'Edit Profile', AppRoutes.ubahProfil),
-        _setting(Icons.notifications_outlined, 'Notification Settings', null),
+        _setting(Icons.notifications_outlined, 'Notification Settings', AppRoutes.pengaturanNotif),
         _setting(Icons.palette_outlined, 'Appearance', null),
         _setting(Icons.info_outline, 'About Taskly', null),
         const SizedBox(height: 4),

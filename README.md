@@ -116,6 +116,18 @@ Setiap tugas menampilkan lencana urgensi dinamis berbasis ambang batas:
 
 ---
 
+## 🔔 Pengingat Notifikasi Lokal
+
+Taskly mendukung pengingat deadline lokal menggunakan `flutter_local_notifications` + `timezone` (tanpa Firebase dan tanpa membebani backend):
+
+- **Jadwal default:** pengingat **H-3**, **H-1**, dan **Hari-H** pukul **08:00** waktu lokal perangkat, khusus untuk tugas yang statusnya belum `completed`.
+- **Tetap berjalan saat offline & aplikasi tertutup:** di Android dijadwalkan lewat `AlarmManager` (`inexactAllowWhileIdle`) lengkap dengan receiver `BOOT_COMPLETED` agar tetap aktif setelah HP di-restart.
+- **Pengaturan di aplikasi:** dapat diakses dari **Profile → Notification Settings** atau **ikon lonceng di Dashboard** (`/profil/notifikasi`) untuk mengaktifkan/menonaktifkan pengingat, memilih H-3 / H-1 / Hari-H, mengatur jam pengingat, dan mengirim **Notifikasi Tes**.
+- **Sinkronisasi otomatis:** jadwal diperbarui saat tugas dimuat, ditambah, diubah, dihapus, atau ditandai selesai, serta dibatalkan seluruhnya saat **logout / sesi habis (401)**.
+- **Catatan platform:** fitur alarm latar belakang aktif di **Android & iOS**. Pada **versi Web**, panggilan notifikasi latar belakang dilewati secara aman agar build web tetap berjalan normal.
+
+---
+
 ## 📱 Tangkapan Layar Aplikasi
 
 Bukan sekadar rancangan: potret aplikasi yang benar-benar berjalan (dibangun dari
